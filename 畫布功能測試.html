@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>畫布測試</title>
+</head>
+<body>
+    <canvas id="tetris" width="200" height="400" style="border: 1px solid #000;"></canvas>
+    <script>
+        
+        // 抓畫布與設定常數
+        canvas = document.getElementById('tetris');
+        ctx = canvas.getContext('2d');
+        
+        // 設定格子大小: 宣告三個常數
+        const BLOCK_SIZE = 20;
+        const COLS = 10;
+        const ROWS = 20;
+
+        // 單格畫布
+        function drawBlock(x, y, color) {
+            // 幫畫筆沾顏色
+            ctx.fillStyle = color;
+            // 畫實心正方形
+            ctx.fillRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+            // 設定邊框顏色
+            ctx.strokeStyle = 'black';
+            // 畫邊框
+            ctx.strokeRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+        }
+        drawBlock(0, 0, 'green');
+        drawBlock(1, 0, 'red');
+    </script>
+</body>
+</html>
