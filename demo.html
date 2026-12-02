@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>Canvas Tetris Battle 練習版</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #121629;
+      color: #eef1f7;
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .game-wrapper {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      padding: 20px;
+      background: #1b223c;
+      border-radius: 14px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
+    }
+    .side-panel {
+      width: 140px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel-box {
+      background: #0f1324;
+      border: 2px solid #2e3b66;
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    .panel-title {
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: #8fa3d9;
+      margin-bottom: 8px;
+      font-weight: bold;
+    }
+    .stat-value {
+      font-size: 22px;
+      font-weight: bold;
+      color: #ffd166;
+    }
+    canvas {
+      display: block;
+      margin: 0 auto;
+      background: #090c18;
+      border-radius: 6px;
+    }
+    #board {
+      border: 3px solid #4a5d9c;
+    }
+    .callout {
+      min-height: 46px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      font-weight: bold;
+      color: #ff6b9d;
+      font-size: 14px;
+      text-align: center;
+    }
+    .controls {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #a9b6d9;
+      text-align: center;
+      line-height: 1.8;
+    }
+    .controls kbd {
+      background: #273259;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid #4a5d9c;
+      color: #fff;
+      font-family: monospace;
+    }
+    button {
+      width: 100%;
+      padding: 8px;
+      border: none;
+      border-radius: 6px;
+      background: #3a86ff;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #2667d4; }
+  </style>
+</head>
+<body>
+  <div class="game-wrapper">
+    <!-- 左側：HOLD 暫存區與分數資訊 -->
+    <div class="side-panel">
+      <div class="panel-box">
+        <div class="panel-title">HOLD (C / Shift)</div>
+        <canvas id="hold" width="110" height="90"></canvas>
+      </div>
+      <div class="panel-box">
+        <div class="panel-title">SCORE</div>
+        <div class="stat-value" id="score">0</div>
+      </div>
+      <div class="panel-box">
+        <div class="panel-title">LINES / LV</div>
+        <div class="stat-value"><span id="lines">0</span> / <span id="level">1</span></div>
+      </div>
+      <div class="panel-box callout" id="callout">READY!</div>
+      <button id="restartBtn">重新開始 (R)</button>
+    </div>
+
+    <!-- 中間：10x20 主遊戲畫布 -->
+    <canvas id="board" width="300" height="600"></canvas>
+
+    <!-- 右側：NEXT 預覽區（顯示後 4 個方塊） -->
+    <div class="side-panel">
+      <div class="panel-box">
+        <div class="panel-title">NEXT</div>
+        <canvas id="next" width="110" height="360"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <kbd>←</kbd> <kbd>→</kbd> 移動 ｜
+    <kbd>↓</kbd> 緩降 ｜
+    <kbd>Space</kbd> 快速下降 ｜
+    <kbd>↑</kbd> / <kbd>X</kbd> 順轉 ｜
+    <kbd>Z</kbd> / <kbd>Ctrl</kbd> 逆轉 ｜
+    <kbd>C</kbd> / <kbd>Shift</kbd> 暫存 ｜
+    <kbd>P</kbd> 暫停
+  </div>
+
+  <script>
+    // =========================================================================
+    // [模組 1] 畫布初始化與遊戲常數
+    // =========================================================================
+    const boardCanvas = document.getElementById('board');
+    const ctx = boardCanvas.getContext('2d');
+    const holdCanvas = document.getElementById('hold');
+    const holdCtx = holdCanvas.getContext('2d');
+    const nextCanvas = document.getElementById('next');
+    const nextCtx = nextCanvas.getContext('2d');
+
+    const scoreEl = document.getElementById('score');
+    const linesEl = document.getElementById('lines');
+    const levelEl = document.getElementById('level');
+    const calloutEl = document.getElementById('callout');
+
+    const COLS = 10;
+    const ROWS = 20;
+    const BLOCK = 30;
+    const LOCK_DELAY = 500;      // 觸地緩衝時間（毫秒），讓玩家有時間微調與 T 轉
+    const MAX_LOCK_MOVES = 15;   // 緩衝期間最多可重置次數（防止無限拖延）
+
+    // =========================================================================
+    // [模組 2] SRS 標準正方形矩陣與配色（T/J/L/S/Z 用 3x3，I 用 4x4）
+    // =========================================================================
+    const SHAPES = {
+      I: [
+        [0, 0, 0, 0],
+        [1, 1, 1, 1],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0]
+      ],
+      O: [
+        [1, 1],
+        [1, 1]
+      ],
+      T: [
+        [0, 1, 0],
+        [1, 1, 1],
+        [0, 0, 0]
+      ],
+      S: [
+        [0, 1, 1],
+        [1, 1, 0],
+        [0, 0, 0]
+      ],
+      Z: [
+        [1, 1, 0],
+        [0, 1, 1],
+        [0, 0, 0]
+      ],
+      J: [
+        [1, 0, 0],
+        [1, 1, 1],
+        [0, 0, 0]
+      ],
+      L: [
+        [0, 0, 1],
+        [1, 1, 1],
+        [0, 0, 0]
+      ]
+    };
+
+    const COLORS = {
+      I: '#00e5ff',
+      O: '#ffd600',
+      T: '#b339ff',
+      S: '#00e676',
+      Z: '#ff1744',
+      J: '#2979ff',
+      L: '#ff9100'
+    };
+
+    // =========================================================================
+    // [模組 3] 官方 SRS 踢牆表（Wall Kick）
+    // 旋轉狀態：0 = 初始、1 = 順轉90°、2 = 180°、3 = 逆轉90°
+    // 注意：Canvas 的 Y 軸「往下為正」，以下位移皆已轉換成 Canvas 座標系
+    // =========================================================================
+    const KICKS_JLSTZ = {
+      '0-1': [[0, 0], [-1, 0], [-1, -1], [0,  2], [-1,  2]],
+      '1-0': [[0, 0], [ 1, 0], [ 1,  1], [0, -2], [ 1, -2]],
+      '1-2': [[0, 0], [ 1, 0], [ 1,  1], [0, -2], [ 1, -2]],
+      '2-1': [[0, 0], [-1, 0], [-1, -1], [0,  2], [-1,  2]],
+      '2-3': [[0, 0], [ 1, 0], [ 1, -1], [0,  2], [ 1,  2]],
+      '3-2': [[0, 0], [-1, 0], [-1,  1], [0, -2], [-1, -2]],
+      '3-0': [[0, 0], [-1, 0], [-1,  1], [0, -2], [-1, -2]],
+      '0-3': [[0, 0], [ 1, 0], [ 1, -1], [0,  2], [ 1,  2]]
+    };
+
+    const KICKS_I = {
+      '0-1': [[0, 0], [-2, 0], [ 1, 0], [-2,  1], [ 1, -2]],
+      '1-0': [[0, 0], [ 2, 0], [-1, 0], [ 2, -1], [-1,  2]],
+      '1-2': [[0, 0], [-1, 0], [ 2, 0], [-1, -2], [ 2,  1]],
+      '2-1': [[0, 0], [ 1, 0], [-2, 0], [ 1,  2], [-2, -1]],
+      '2-3': [[0, 0], [ 2, 0], [-1, 0], [ 2, -1], [-1,  2]],
+      '3-2': [[0, 0], [-2, 0], [ 1, 0], [-2,  1], [ 1, -2]],
+      '3-0': [[0, 0], [ 1, 0], [-2, 0], [ 1,  2], [-2, -1]],
+      '0-3': [[0, 0], [-1, 0], [ 2, 0], [-1, -2], [ 2,  1]]
+    };
+
+    // =========================================================================
+    // [模組 4] 遊戲狀態變數與 7-Bag 隨機系統
+    // =========================================================================
+    let board, piece, nextQueue, holdType, canHold;
+    let score, lines, level, combo;
+    let dropTimer, lockTimer, lockMoves, lastTime;
+    let lastActionWasRotate, isPaused, isGameOver;
+
+    // 洗出一袋 7 個不重複的方塊放進 nextQueue
+    function refillBag() {
+      const bag = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      nextQueue.push(...bag);
+    }
+
+    function createPiece(type) {
+      // 深拷貝形狀陣列，避免旋轉時改壞原始範本
+      const shape = SHAPES[type].map(row => [...row]);
+      return {
+        type,
+        shape,
+        color: COLORS[type],
+        x: Math.floor((COLS - shape[0].length) / 2),
+        y: type === 'I' ? -1 : 0, // 長條 I 第一列是空白，從 -1 出生剛好貼齊頂端
+        rot: 0
+      };
+    }
+
+    function spawnPiece() {
+      if (nextQueue.length < 7) refillBag();
+      const nextType = nextQueue.shift();
+      piece = createPiece(nextType);
+      canHold = true;
+      lockTimer = 0;
+      lockMoves = 0;
+      lastActionWasRotate = false;
+
+      // 一出生就撞到代表堆到頂端，遊戲結束
+      if (collide(0, 0)) {
+        isGameOver = true;
+        showCallout('GAME OVER!');
+      }
+    }
+
+    function resetGame() {
+      board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+      nextQueue = [];
+      holdType = null;
+      score = 0;
+      lines = 0;
+      level = 1;
+      combo = -1;
+      dropTimer = 0;
+      lockTimer = 0;
+      lockMoves = 0;
+      lastTime = 0;
+      isPaused = false;
+      isGameOver = false;
+      updateStats();
+      showCallout('READY!');
+      refillBag();
+      refillBag();
+      spawnPiece();
+      drawAll();
+    }
+
+    // =========================================================================
+    // [模組 5] 碰撞偵測、順逆轉、SRS 踢牆與影子計算
+    // =========================================================================
+    function collide(offsetX = 0, offsetY = 0, testShape = piece.shape, baseX = piece.x, baseY = piece.y) {
+      for (let r = 0; r < testShape.length; r++) {
+        for (let c = 0; c < testShape[r].length; c++) {
+          if (!testShape[r][c]) continue;
+          const nx = baseX + c + offsetX;
+          const ny = baseY + r + offsetY;
+          if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+          if (ny >= 0 && board[ny][nx] !== 0) return true;
+        }
+      }
+      return false;
+    }
+
+    // 矩陣旋轉：dir = 1 為順時針，dir = -1 為逆時針
+    function rotateMatrix(matrix, dir) {
+      const size = matrix.length;
+      if (dir === 1) {
+        return matrix[0].map((_, c) => matrix.map(row => row[c]).reverse());
+      } else {
+        return matrix[0].map((_, c) => matrix.map(row => row[size - 1 - c]));
+      }
+    }
+
+    // 嘗試旋轉並依序測試 SRS 踢牆位移
+    function tryRotate(dir) {
+      if (piece.type === 'O') return;
+      const oldRot = piece.rot;
+      const newRot = (oldRot + dir + 4) % 4;
+      const rotated = rotateMatrix(piece.shape, dir);
+      const kickKey = `${oldRot}-${newRot}`;
+      const kicks = piece.type === 'I' ? KICKS_I[kickKey] : KICKS_JLSTZ[kickKey];
+
+      for (const [dx, dy] of kicks) {
+        if (!collide(dx, dy, rotated)) {
+          piece.shape = rotated;
+          piece.x += dx;
+          piece.y += dy;
+          piece.rot = newRot;
+          lastActionWasRotate = true;
+          resetLockDelayIfGrounded();
+          return;
+        }
+      }
+    }
+
+    // 觸地緩衝期間如果移動或旋轉成功，重置鎖定倒數（像 Battle 一樣可微調）
+    function resetLockDelayIfGrounded() {
+      if (collide(0, 1) && lockMoves < MAX_LOCK_MOVES) {
+        lockTimer = 0;
+        lockMoves++;
+      }
+    }
+
+    // 計算影子（Ghost Piece）的最終 Y 座標
+    function getGhostY() {
+      let gy = piece.y;
+      while (!collide(0, 1, piece.shape, piece.x, gy)) {
+        gy++;
+      }
+      return gy;
+    }
+
+    // =========================================================================
+    // [模組 6] T-Spin 三角判定、鎖定、消行計分與暫存（Hold）
+    // =========================================================================
+    function checkTSpin() {
+      if (piece.type !== 'T' || !lastActionWasRotate) return false;
+      // 檢查 T 方塊 3x3 外框的四個角落
+      const corners = [
+        [piece.x,     piece.y],
+        [piece.x + 2, piece.y],
+        [piece.x,     piece.y + 2],
+        [piece.x + 2, piece.y + 2]
+      ];
+      let occupied = 0;
+      for (const [cx, cy] of corners) {
+        if (cx < 0 || cx >= COLS || cy >= ROWS || (cy >= 0 && board[cy][cx] !== 0)) {
+          occupied++;
+        }
+      }
+      return occupied >= 3; // 至少 3 個角落被牆壁或方塊堵住即為 T-Spin
+    }
+
+    function lockPiece() {
+      const isTSpin = checkTSpin();
+
+      // 寫入固定盤面
+      for (let r = 0; r < piece.shape.length; r++) {
+        for (let c = 0; c < piece.shape[r].length; c++) {
+          if (piece.shape[r][c]) {
+            const by = piece.y + r;
+            const bx = piece.x + c;
+            if (by >= 0) board[by][bx] = piece.color;
+          }
+        }
+      }
+
+      // 消行判定
+      let cleared = 0;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (board[r].every(cell => cell !== 0)) {
+          board.splice(r, 1);
+          board.unshift(Array(COLS).fill(0));
+          cleared++;
+          r++;
+        }
+      }
+
+      // 計算分數、連擊 Combo 與特技文字
+      if (cleared > 0) {
+        combo++;
+        lines += cleared;
+        level = Math.floor(lines / 10) + 1;
+
+        let basePoints = 0;
+        let label = '';
+        if (isTSpin) {
+          const tNames = ['', 'T-SPIN SINGLE!', 'T-SPIN DOUBLE!', 'T-SPIN TRIPLE!'];
+          const tScores = [0, 800, 1200, 1600];
+          label = tNames[cleared];
+          basePoints = tScores[cleared];
+        } else {
+          const names = ['', 'SINGLE', 'DOUBLE', 'TRIPLE', 'TETRIS!'];
+          const scores = [0, 100, 300, 500, 800];
+          label = names[cleared];
+          basePoints = scores[cleared];
+        }
+
+        const comboBonus = combo > 0 ? combo * 50 : 0;
+        score += (basePoints + comboBonus) * level;
+        showCallout(combo > 0 ? `${label}<br>COMBO x${combo}` : label);
+      } else {
+        combo = -1;
+        if (isTSpin) {
+          score += 400 * level;
+          showCallout('T-SPIN!');
+        }
+      }
+
+      updateStats();
+      spawnPiece();
+    }
+
+    function hardDrop() {
+      const gy = getGhostY();
+      const dist = gy - piece.y;
+      if (dist > 0) {
+        piece.y = gy;
+        score += dist * 2; // 快速下降每格 +2 分
+        lastActionWasRotate = false;
+      }
+      updateStats();
+      lockPiece();
+    }
+
+    function holdPiece() {
+      if (!canHold) return;
+      canHold = false;
+      if (holdType === null) {
+        holdType = piece.type;
+        spawnPiece();
+        canHold = false; // 剛換完這回合鎖住，避免無限交換
+      } else {
+        const temp = holdType;
+        holdType = piece.type;
+        piece = createPiece(temp);
+        lockTimer = 0;
+        lockMoves = 0;
+        lastActionWasRotate = false;
+      }
+    }
+
+    // =========================================================================
+    // [模組 7] 畫面繪製（格線、立體方塊、影子、HOLD 與 NEXT 預覽）
+    // =========================================================================
+    function drawBlock(targetCtx, x, y, color, size, alpha = 1) {
+      targetCtx.save();
+      targetCtx.globalAlpha = alpha;
+      targetCtx.fillStyle = color;
+      targetCtx.fillRect(x * size, y * size, size, size);
+
+      // 加上簡易高光邊框，做出 Tetris Battle 的立體方塊感
+      targetCtx.fillStyle = 'rgba(255,255,255,0.22)';
+      targetCtx.fillRect(x * size, y * size, size, 4);
+      targetCtx.fillRect(x * size, y * size, 4, size);
+
+      targetCtx.strokeStyle = 'rgba(0,0,0,0.45)';
+      targetCtx.lineWidth = 1;
+      targetCtx.strokeRect(x * size + 0.5, y * size + 0.5, size - 1, size - 1);
+      targetCtx.restore();
+    }
+
+    function drawBoard() {
+      ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+
+      // 1. 畫背景格線
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          ctx.strokeRect(c * BLOCK, r * BLOCK, BLOCK, BLOCK);
+        }
+      }
+
+      // 2. 畫已固定在盤面上的方塊
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (board[r][c]) drawBlock(ctx, c, r, board[r][c], BLOCK);
+        }
+      }
+
+      if (isGameOver) return;
+
+      // 3. 畫半透明落點影子（Ghost Piece）
+      const gy = getGhostY();
+      for (let r = 0; r < piece.shape.length; r++) {
+        for (let c = 0; c < piece.shape[r].length; c++) {
+          if (piece.shape[r][c]) {
+            drawBlock(ctx, piece.x + c, gy + r, piece.color, BLOCK, 0.25);
+          }
+        }
+      }
+
+      // 4. 畫目前操控中的方塊
+      for (let r = 0; r < piece.shape.length; r++) {
+        for (let c = 0; c < piece.shape[r].length; c++) {
+          if (piece.shape[r][c] && piece.y + r >= 0) {
+            drawBlock(ctx, piece.x + c, piece.y + r, piece.color, BLOCK);
+          }
+        }
+      }
+    }
+
+    // 輔助函式：把單顆方塊置中畫在小預覽畫布裡
+    function drawMiniPiece(targetCtx, type, offsetY, boxHeight, size = 20, alpha = 1) {
+      const shape = SHAPES[type];
+      let minR = 99, maxR = -1, minC = 99, maxC = -1;
+      for (let r = 0; r < shape.length; r++) {
+        for (let c = 0; c < shape[r].length; c++) {
+          if (shape[r][c]) {
+            minR = Math.min(minR, r); maxR = Math.max(maxR, r);
+            minC = Math.min(minC, c); maxC = Math.max(maxC, c);
+          }
+        }
+      }
+      const w = (maxC - minC + 1) * size;
+      const h = (maxR - minR + 1) * size;
+      const startX = (targetCtx.canvas.width - w) / 2;
+      const startY = offsetY + (boxHeight - h) / 2;
+
+      targetCtx.save();
+      targetCtx.translate(startX, startY);
+      for (let r = minR; r <= maxR; r++) {
+        for (let c = minC; c <= maxC; c++) {
+          if (shape[r][c]) {
+            drawBlock(targetCtx, c - minC, r - minR, COLORS[type], size, alpha);
+          }
+        }
+      }
+      targetCtx.restore();
+    }
+
+    function drawSidePanels() {
+      // 畫 HOLD 區（本回合已用過時顯示半透明提醒）
+      holdCtx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+      if (holdType) {
+        drawMiniPiece(holdCtx, holdType, 0, holdCanvas.height, 22, canHold ? 1 : 0.35);
+      }
+
+      // 畫 NEXT 區（顯示接下來 4 顆）
+      nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+      for (let i = 0; i < 4; i++) {
+        drawMiniPiece(nextCtx, nextQueue[i], i * 90, 90, 20);
+      }
+    }
+
+    function drawAll() {
+      drawBoard();
+      drawSidePanels();
+    }
+
+    function updateStats() {
+      scoreEl.textContent = score;
+      linesEl.textContent = lines;
+      levelEl.textContent = level;
+    }
+
+    function showCallout(html) {
+      calloutEl.innerHTML = html;
+    }
+
+    // =========================================================================
+    // [模組 8] 鍵盤控制與主遊戲迴圈（requestAnimationFrame）
+    // =========================================================================
+    document.addEventListener('keydown', (e) => {
+      // 防止空白鍵與方向鍵捲動網頁
+      if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (e.code === 'KeyR') { resetGame(); return; }
+      if (isGameOver) return;
+      if (e.code === 'KeyP' && !e.repeat) {
+        isPaused = !isPaused;
+        showCallout(isPaused ? 'PAUSED' : 'PLAYING');
+        return;
+      }
+      if (isPaused) return;
+
+      switch (e.code) {
+        case 'ArrowLeft':
+          if (!collide(-1, 0)) {
+            piece.x--;
+            lastActionWasRotate = false;
+            resetLockDelayIfGrounded();
+          }
+          break;
+        case 'ArrowRight':
+          if (!collide(1, 0)) {
+            piece.x++;
+            lastActionWasRotate = false;
+            resetLockDelayIfGrounded();
+          }
+          break;
+        case 'ArrowDown':
+          if (!collide(0, 1)) {
+            piece.y++;
+            score += 1;
+            dropTimer = 0;
+            lastActionWasRotate = false;
+            updateStats();
+          }
+          break;
+        case 'ArrowUp':
+        case 'KeyX':
+          if (!e.repeat) tryRotate(1);   // 順時針
+          break;
+        case 'KeyZ':
+        case 'ControlLeft':
+        case 'ControlRight':
+          if (!e.repeat) tryRotate(-1);  // 逆時針
+          break;
+        case 'Space':
+          if (!e.repeat) hardDrop();     // 快速下降
+          break;
+        case 'KeyC':
+        case 'ShiftLeft':
+        case 'ShiftRight':
+          if (!e.repeat) holdPiece();    // 暫存
+          break;
+      }
+      drawAll();
+    });
+
+    document.getElementById('restartBtn').addEventListener('click', resetGame);
+
+    function update(time = 0) {
+      if (!lastTime) lastTime = time;
+      const delta = time - lastTime;
+      lastTime = time;
+
+      if (!isPaused && !isGameOver) {
+        // 隨等級加快下落速度（最快每 100 毫秒掉一格）
+        const dropInterval = Math.max(100, 800 - (level - 1) * 70);
+
+        if (collide(0, 1)) {
+          // 已經碰到地面：累計緩衝時間，超過 0.5 秒才鎖定
+          lockTimer += delta;
+          if (lockTimer >= LOCK_DELAY) {
+            lockPiece();
+          }
+        } else {
+          lockTimer = 0;
+          dropTimer += delta;
+          if (dropTimer >= dropInterval) {
+            piece.y++;
+            lastActionWasRotate = false;
+            dropTimer = 0;
+          }
+        }
+        drawAll();
+      }
+
+      requestAnimationFrame(update);
+    }
+
+    resetGame();
+    requestAnimationFrame(update);
+  </script>
+</body>
+</html>
