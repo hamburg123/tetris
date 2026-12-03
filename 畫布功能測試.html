@@ -1,22 +1,97 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>畫布測試</title>
 </head>
+
 <body>
     <canvas id="tetris" width="200" height="400" style="border: 1px solid #000;"></canvas>
     <script>
-        
+
         // 抓畫布與設定常數
-        canvas = document.getElementById('tetris');
-        ctx = canvas.getContext('2d');
-        
+        const canvas = document.getElementById('tetris');
+        const ctx = canvas.getContext('2d');
+
         // 設定格子大小: 宣告三個常數
         const BLOCK_SIZE = 20;
         const COLS = 10;
         const ROWS = 20;
+
+        // 宣告 piece 方塊物件
+        let piece = {
+            x: 3,
+            y: 0,
+            shape: [
+                [0, 1, 0],
+                [1, 1, 1],
+                [0, 0, 0]
+            ],
+            color: 'purple'
+        };
+
+        // 建立空白盤面
+        // 目的: 在記憶體裡建立一張空白表格，全部填滿0，當作遊戲的「盤面紀錄本」
+
+        // 圖示:
+        // 遊戲剛開始（全部都是空的）
+        // [
+        //   [0, 0, 0], // 第 0 排（最上面）
+        //   [0, 0, 0], // 第 1 排
+        //   [0, 0, 0]  // 第 2 排（最下面）
+        // ]
+
+        // // 當一顆紫色方塊掉到最下面中間後，記帳本就改成這樣：
+        // [
+        //   [0, 0, 0],
+        //   [0, 0, 0],
+        //   [0, 'purple', 0] // 第 2 排、第 1 格變成紫色
+        // ]
+
+        // 一般寫法
+        // let board = [];
+
+        // for(let r = 0; r < ROWS; r++){
+        //     // 1. 準備一條空的橫列
+        //     let row = []; 
+        //     for(let c = 0; c < COLS; c++){
+        //         // 2. 重複 10 次，把 0 一個一個塞進去
+        //         row.push(0); 
+        //     }
+        //     //  3. 把做好的這條列放進 board
+        //     board.push(row);
+        // }
+
+        // 簡化寫法
+        // let board = [];
+        // for (let r = 0; r < ROWS; r++) {
+        //     board.push(Array(COLS).fill(0));
+        //     // // 步驟 1：開一個長度為 10 的空陣列（只有 10 個空位，裡面什麼都沒裝）
+        //     // let row = Array(COLS);
+
+        //     // // 步驟 2：把這 10 個空位全部填進 0 -> 變成 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        //     // row.fill(0);
+
+        //     // // 步驟 3：把這整條裝滿 0 的陣列，塞進 board 裡當成其中一列
+        //     // board.push(row);
+        // }
+
+        // 最簡化寫法
+        let board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+        //                     ↑ 零件 1          ↑ 零件 2  ↑ 零件 3
+
+        // 補充:
+        // 零件 1 { length: ROWS }：
+        // 跟 Array.from 說「幫我建立一個長度為 20 的陣列（代表 20 列）」。
+
+        // 零件 2 箭頭函式：
+        // 告訴它「這 20 個位置，每一格都幫我獨立執行一次後面的動作，把結果放進去」。
+
+        // 零件 3 Array(COLS).fill(0)：
+        // 建立一條長度為 10 的新陣列，並用 .fill(0) 把 10 格全部填成 0。
+
 
         // 單格畫布
         function drawBlock(x, y, color) {
@@ -29,8 +104,37 @@
             // 畫邊框
             ctx.strokeRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
         }
-        drawBlock(0, 0, 'green');
-        drawBlock(1, 0, 'red');
+        // //印出方塊
+        // drawBlock(0, 0, 'green');
+        // drawBlock(1, 0, 'red');
+
+        // 重新繪製整個畫面
+        function draw(x, y, color) {
+            // 清空畫布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 畫出盤面
+            // 口訣: c 就是 x ，r 就是 y 
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (board[r][c] !== 0) {
+                        // 注意順序是先 c 再 r
+                        drawBlock(c, r, board[r][c]);
+                    }
+
+                }
+            }
+            // 畫出目前方塊
+            for (let r = 0; r < piece.shape.length; r++) {
+                for (let c = 0; c < piece.shape[r].length; c++) {
+                    if (piece.shape[r][c] !== 0) {
+                        drawBlock(piece.x + c, piece.y + r, piece.color)
+                    }
+                }
+            }
+        }
+        draw();
     </script>
 </body>
+
 </html>
