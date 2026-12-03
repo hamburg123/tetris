@@ -222,11 +222,61 @@
             }
             // 全部格子都檢查完沒撞到，才回傳 false
             return false;
-
         };
+
+        // 空白鍵快速下降 (直接掉到最底並固定)
+        // 想法很直白：
+        // 用 while 迴圈一直測試「能不能再往下掉 1 格」，可以就 piece.y++，一撞底就跳出迴圈，馬上鎖定並生出下一顆
+        function hardDrop() {
+            while (!collide(0, 1)) {
+                piece.y++;
+            }
+            lockPiece();
+            spawnPiece();
+        }
+
+        // 順逆時針旋轉
+        // dir = 1 順時針 dir = -1 逆時針
+        function rotateMatrix(matrix, dir) {
+            const size = matrix.length;
+            if (dir === 1) {
+                return matrix[0].map((_, c) => matrix.map(row => row[c]).reverse());
+            } else {
+                return matrix[0].map((_, c) => matrix.map(row => row[size - 1 - c]));
+            }
+        }
+
+        // 測試能不能轉（踢牆)
+        function rotatePiece(dir) {
+            const newShape = rotateMatrix(piece.shape, dir);
+
+            // 踢牆測試清單：[左右位移, 上下位移]（正數代表往下踢）
+            const kicks = [
+                [0, 0],            // 原地
+                [-1, 0], [1, 0],   // 左右推 1 格（一般貼牆）
+                [-2, 0], [2, 0],   // 左右推 2 格（長條 I 貼牆）
+                [0, 1],            // 往下踢 1 格
+                [-1, 1], [1, 1],   // 斜下踢（基本 T 轉）
+                [-1, 2], [1, 2]    // 往下踢 2 格（進階 T 轉）
+            ];
+
+            // 依序嘗試每個踢牆位移，找到能放的位置就立刻結束
+            for (const [dx, dy] of kicks) {
+                if (!collide(dx, dy, newShape)) {
+                    piece.shape = newShape;
+                    piece.x += dx;
+                    piece.y += dy;
+                    return;
+                }
+            }
+        }
 
         // 鍵盤監聽事件
         function keydownEvent(e) {
+            if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+
             if (e.code === 'ArrowLeft' && !collide(-1, 0)) {
                 piece.x--;
             } else if (e.code === 'ArrowRight' && !collide(1, 0)) {
@@ -235,8 +285,12 @@
                 piece.y++;
             }
             // 測試用
-            else if (e.code === 'ArrowUp' && !collide(0, -1)) {
-                piece.y--;
+            else if (e.code === 'ArrowUp' || e.code === 'KeyX') {
+                rotatePiece(1); // 順轉
+            }else if(e.code === 'KeyZ'){
+                rotatePiece(-1); // 逆轉
+            }else if(e.code === 'Space' && !e.repeat){
+                hardDrop();
             }
             draw();
         };
