@@ -109,7 +109,8 @@
         // drawBlock(1, 0, 'red');
 
         // 重新繪製整個畫面
-        function draw(x, y, color) {
+        // 小括弧可以不給參數用上面的drawblock
+        function draw() {
             // 清空畫布
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -134,6 +135,54 @@
             }
         }
         draw();
+
+        // 碰撞偵測
+        function collide(offsetX, offsetY, testShape = piece.shape) {
+            // 1. 用雙重 for 迴圈掃描 testShape (寫法跟 draw 裡畫面目前方塊一模一樣)
+            //    要注意: 少加了 .length。數字沒辦法直接跟陣列比大小
+            // 2. 如果 testShape[r][c] !== 0，算出「試著移動後」的座標:
+            // const nextX = piece.x + c + offsetX;
+            // const nextY = piece.y + r + offsetY;
+            // 3. 檢查下面 4 個條件，只要達到其中一個條件就立刻 return true (代表撞到了):
+            // - nextX 小於 0 (撞到左牆)
+            // - nextX 大於等於 COLS (撞到右牆)
+            // - nextY 大於等於 ROWS (撞到地板)
+            // - nextX 大於等於 0 且 board[nextY][nextX] 不等於 0 (撞到已經固定的方塊)
+            // 4. 兩層迴圈都跑完沒撞到，最後 return false;
+            for (let r = 0; r < testShape.length; r++) {
+                for (let c = 0; c < testShape[r].length; c++) {
+                    if (testShape[r][c] !== 0) {
+                        const nextX = piece.x + c + offsetX;
+                        const nextY = piece.y + r + offsetY;
+                        // 只要有「任何一格」撞到，就立刻回傳 true 
+                        // board[nextY][nextX] !== 0 嚴格執行不等於，比較不會被自動轉型坑到。 
+                        if (nextX < 0 || nextX >= COLS || nextY >= ROWS || (nextY >= 0 && board[nextY][nextX] !== 0)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            // 全部格子都檢查完沒撞到，才回傳 false
+            return false;
+
+        }
+
+        // 鍵盤監聽事件
+        function keydownEvent(e) {
+            if (e.code === 'ArrowLeft' && !collide(-1, 0)) {
+                piece.x--;
+            } else if (e.code === 'ArrowRight' && !collide(1, 0)) {
+                piece.x++;
+            } else if (e.code === 'ArrowDown' && !collide(0, 1)) {
+                piece.y++;
+            }
+            // 測試用
+            else if (e.code === 'ArrowUp' && !collide(0, -1)){
+                piece.y--;
+            }
+            draw();
+        }
+        document.addEventListener('keydown', keydownEvent);
     </script>
 </body>
 
