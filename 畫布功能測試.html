@@ -21,16 +21,71 @@
         const ROWS = 20;
 
         // 宣告 piece 方塊物件
-        let piece = {
-            x: 3,
-            y: 0,
-            shape: [
-                [0, 1, 0],
-                [1, 1, 1],
-                [0, 0, 0]
-            ],
-            color: 'purple'
+        let piece
+            // = {
+            //     x: 3,
+            //     y: 0,
+            //     shape: [
+            //         [0, 1, 0],
+            //         [1, 1, 1],
+            //         [0, 0, 0]
+            //     ],
+            //     color: 'purple'
+            // }
+            ;
+
+        // 設定 7 種經典方塊形狀，存成矩陣 
+        // (已補成正方形，方便第 5 步旋轉，例如，T轉之類的。)
+
+        const SHAPES = [
+            [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]], // I形狀
+            [[1, 1], [1, 1]],  // O
+            [[0, 1, 0], [1, 1, 1], [0, 0, 0]],  // T
+            [[0, 1, 1], [1, 1, 0], [0, 0, 0]],  // S
+            [[1, 1, 0], [0, 1, 1], [0, 0, 0]],  // Z
+            [[1, 0, 0], [1, 1, 1], [0, 0, 0]],  // J
+            [[0, 0, 1], [1, 1, 1], [0, 0, 0]]   // L
+        ];
+
+        // 設定一個變數存對應形狀的顏色矩陣
+        const COLORS = ['cyan', 'yellow', 'purple', 'green', 'red', 'blue', 'orange'];
+
+        // 產生新方塊
+        // 這個函式要做三件事情:
+        //  1.隨機抽出 0 到 6 的整數:
+        //  2.抓出對應形狀與顏色，組裝成新的 piece 物件:
+        //  3.記得在網頁一開始呼叫 draw(); 的正上方，先呼叫一
+        //    次spawnPiece();，畫面上才會有第一顆方塊。
+        function spawnPiece() {
+            // 0~6 隨機整數
+            const idx = Math.floor(Math.random() * SHAPES.length);
+
+            // 先把矩陣轉成變數再裝到 piece 物件上
+            const shape = SHAPES[idx];
+            const color = COLORS[idx];
+
+            // 現在這個 piece 物件有 7 個形狀和顏色
+            piece = {
+                // 置中公式
+                x: Math.floor((COLS - SHAPES[idx][0].length) / 2),
+                y: 0,
+                shape: shape,
+                color: color
+            };
         };
+
+        // 落地固定
+        function lockPiece() {
+            for (let r = 0; r < piece.shape.length; r++) {
+                for (let c = 0; c < piece.shape[r].length; c++) {
+                    if (piece.shape[r][c] !== 0) {
+                        board[piece.y + r][piece.x + c] = piece.color;
+                    }
+                }
+            }
+        }
+
+
 
         // 建立空白盤面
         // 目的: 在記憶體裡建立一張空白表格，全部填滿0，當作遊戲的「盤面紀錄本」
@@ -134,6 +189,9 @@
                 }
             }
         }
+        // 要在draw()第一次呼叫之前先呼叫，不然畫面不會有形狀。
+        // 一定要在draw();的正上方讓 board 先建立好再產生第一顆方塊，第 6 步做「遊戲結束判定」時才不會找不到 board
+        spawnPiece();
         draw();
 
         // 碰撞偵測
@@ -165,7 +223,7 @@
             // 全部格子都檢查完沒撞到，才回傳 false
             return false;
 
-        }
+        };
 
         // 鍵盤監聽事件
         function keydownEvent(e) {
@@ -177,12 +235,28 @@
                 piece.y++;
             }
             // 測試用
-            else if (e.code === 'ArrowUp' && !collide(0, -1)){
+            else if (e.code === 'ArrowUp' && !collide(0, -1)) {
                 piece.y--;
             }
             draw();
-        }
+        };
         document.addEventListener('keydown', keydownEvent);
+
+        // 計時器
+        // setInterval( 要重複做的動作 , 隔幾毫秒做一次 );
+        // 第一格 () => { ... }:
+        // 裝著每隔一段時間就要跑一次的程式碼(寫成 function (){ ... } 效果也完全一樣)。
+        // 第二格 500:
+        // 間隔時間，單位是毫秒( 1000 是 1 秒，500 就是 0.5 秒掉一格)。
+        setInterval(() => {
+            if (!collide(0, 1)) {
+                piece.y++;
+            } else {
+                lockPiece();
+                spawnPiece();
+            }
+            draw();
+        }, 500);
     </script>
 </body>
 
