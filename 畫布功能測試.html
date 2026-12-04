@@ -8,8 +8,17 @@
 </head>
 
 <body>
+    <!-- 記分板 -->
+    <div><span id="score">0</span></div>
+
     <canvas id="tetris" width="200" height="400" style="border: 1px solid #000;"></canvas>
     <script>
+        // 分數紀錄
+        const scoreElem = document.getElementById('score');
+        let score = 0;
+
+        // 紀錄遊戲是否結束
+        let isGameOver = false;
 
         // 抓畫布與設定常數
         const canvas = document.getElementById('tetris');
@@ -71,8 +80,14 @@
                 y: 0,
                 shape: shape,
                 color: color
-            };
-        };
+            }
+            // 一出生就撞到頂部，代表到頂端了
+            if(collide(0,0)){
+                isGameOver = true;
+                draw();
+                alert('遊戲結束！你的分數是：'+ score);
+            }
+        }
 
         // 落地固定
         function lockPiece() {
@@ -80,11 +95,62 @@
                 for (let c = 0; c < piece.shape[r].length; c++) {
                     if (piece.shape[r][c] !== 0) {
                         board[piece.y + r][piece.x + c] = piece.color;
+                        clearLines(); // 落地消橫列
                     }
                 }
             }
         }
 
+        // 消行函式 clearLines()
+        // 從最底下那一列往上檢查，只要發現「整排裡面沒有 0 」
+        // (!board[r].includes(0))，就代表這列填滿了，執行三個動作:
+        //  1. 把這滿的一列刪掉
+        //  2. 在盤面最頂端補回一條全新的空白橫列
+        //  3. 加分並更新畫面數字
+        //  4. 細節補充: 上面的排掉下來補位了，讓 r++ 再檢查一次同一列 (避免連續消兩列時漏掉)
+
+        // 檢查並消除填滿的橫列
+        function clearLines() {
+            // 從最底下的(ROWS - 1) 往上檢查到最上面 (0)
+            for (let r = ROWS - 1; r >= 0; r--) {
+                // 如果這一列裡面「不包含 0」，代表整列都被方塊填滿了
+                if (!board[r].includes(0)) {
+                    // .splice 新增或刪除索引中的一個元素，這裡是要刪除元素
+                    // 1. 
+                    board.splice(r, 1)
+
+                    // 2.
+                    let emptyRow = [];
+                    for (let c = 0; c < COLS; c++) {
+                        emptyRow.push(0);
+                    }
+                    board.unshift(emptyRow);
+
+                    // // 補充: Array 例子
+                    // // 例子 1：建立 5 個 0
+                    // let nums = Array(5).fill(0);
+                    // console.log(nums); // [0, 0, 0, 0, 0]
+
+                    // // 例子 2：建立 3 個「空位」字串
+                    // let seats = Array(3).fill('空位');
+                    // console.log(seats); // ['空位', '空位', '空位']
+
+                    // 簡易寫法
+                    // board.unshift(Array(COLS).fill(0));
+
+                    // 3.
+                    score += 100;
+                    scoreElem.textContent = score;
+                    // 4.
+                    r++;
+                }
+                //  1. 把這滿的一列刪掉
+                //  2. 在盤面最頂端補回一條全新的空白橫列
+                //  3. 加分並更新畫面數字
+                //  4. 細節補充: 上面的排掉下來補位了，讓 r++ 再檢查一次同一列 (避免連續消兩列時漏掉)
+
+            }
+        }
 
 
         // 建立空白盤面
@@ -263,18 +329,15 @@
             const newMatrix = [];
 
             // 如果 dir = 1(順轉)，否則反轉
-            if (dir === 1) 
-            {
+            if (dir === 1) {
                 // 順時針
                 // 1. 外層 c 從左往右抓直行(0,1,2)
-                for (let c = 0; c < size; c++) 
-                {
+                for (let c = 0; c < size; c++) {
                     // 準備一條新的橫列
                     const newRow = [];
 
                     // 2. 內層 r 從下往上讀格子(2,1,0)，塞進新橫排
-                    for (let r = size - 1; r >= 0; r--) 
-                    {
+                    for (let r = size - 1; r >= 0; r--) {
                         newRow.push(matrix[r][c]);
                     }
 
@@ -282,18 +345,15 @@
                     newMatrix.push(newRow)
                 }
 
-            } else 
-            {
+            } else {
                 // 逆時針
                 // 1. 外層 c 從右往左抓直行(2,1,0)
-                for (let c = size - 1; c >= 0; c--) 
-                {
+                for (let c = size - 1; c >= 0; c--) {
                     // 準備一條新的橫列
                     const newRow = [];
 
                     // 2. 內層 r 從上往下讀格子(0,1,2)，塞進新橫列
-                    for (let r = 0; r < size; r++)
-                    {
+                    for (let r = 0; r < size; r++) {
                         newRow.push(matrix[r][c]);
                     }
                     // 3. 把做好的這條新橫列，放進newMatrix
@@ -317,9 +377,9 @@
 
         // 測試能不能轉（踢牆)
         // 核心邏輯:
-            // 原地轉會撞牆時，先別放棄，
-            // 照著備案清單把方塊往旁邊或下面挪 1～2 格，
-            // 只要挪完放得下，就順勢把它『踢』進那個位置。
+        // 原地轉會撞牆時，先別放棄，
+        // 照著備案清單把方塊往旁邊或下面挪 1～2 格，
+        // 只要挪完放得下，就順勢把它『踢』進那個位置。
         function rotatePiece(dir) {
             // 預演選轉:
             // 先把轉完的樣子存進暫時變數 newShape，還不要直接改掉
@@ -342,14 +402,14 @@
 
             // for (const [dx, dy] of kicks) 是下面迴圈的簡寫版本
             // 依序嘗試每個踢牆位移，找到能放的位置就立刻結束
-            for (let i = 0; i< kicks.length; i++) {
+            for (let i = 0; i < kicks.length; i++) {
                 const dx = kicks[i][0]; //拿出這一組的第 0 個數字 (左右位移)
                 const dy = kicks[i][1]; //拿出這一組的第 1 個數字 (上下位移)
-            
+
                 // 試到第一個沒撞到的，立刻成交並收工:
-                    // !collide(dx, dy, newShape)成立(沒撞到) → 正式換上新形狀，
-                    // 同時把 piece.x 跟 piece.y 加上位移，最後用 return; 
-                    // 直接結束函式(後面的備案就不用再試了)。  
+                // !collide(dx, dy, newShape)成立(沒撞到) → 正式換上新形狀，
+                // 同時把 piece.x 跟 piece.y 加上位移，最後用 return; 
+                // 直接結束函式(後面的備案就不用再試了)。  
                 if (!collide(dx, dy, newShape)) {
                     piece.shape = newShape;
                     piece.x += dx;
@@ -357,7 +417,7 @@
                     return;
                 }
             }
-        // 那 T 轉（T-Spin）是怎麼觸發的？
+            // 那 T 轉（T-Spin）是怎麼觸發的？
             // 當 T 方塊卡在洞口、頭頂被屋簷擋住時，
             // 前面左右推的備案全部會撞到；
             // 迴圈繼續往下跑到 [-1, 1]、[1, 1]
@@ -368,6 +428,7 @@
 
         // 鍵盤監聽事件
         function keydownEvent(e) {
+            if(isGameOver) return;
             if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].includes(e.code)) {
                 e.preventDefault();
             }
@@ -398,6 +459,7 @@
         // 第二格 500:
         // 間隔時間，單位是毫秒( 1000 是 1 秒，500 就是 0.5 秒掉一格)。
         setInterval(() => {
+            if (isGameOver) return;
             if (!collide(0, 1)) {
                 piece.y++;
             } else {
