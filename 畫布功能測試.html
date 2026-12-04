@@ -120,10 +120,10 @@
             drawNext();
 
             // 一出生就撞到頂部，代表到頂端了
-            if(collide(0,0)){
+            if (collide(0, 0)) {
                 isGameOver = true;
                 draw();
-                alert('遊戲結束！你的分數是：'+ score);
+                alert('遊戲結束！你的分數是：' + score);
             }
         }
 
@@ -149,9 +149,9 @@
         }
 
         // 重新開始按鈕設定
-        function restartGame(){
+        function restartGame() {
             // 清空主畫面的畫布
-            board = Array.from({length: ROWS}, () => Array(COLS).fill(0))
+            board = Array.from({ length: ROWS }, () => Array(COLS).fill(0))
             score = 0;
             scoreElem.textContent = score;
             isGameOver = false;
@@ -354,14 +354,33 @@
 
                 }
             }
-            // 畫出目前方塊
+
+            // 畫出落點影子(遊戲未結束時才畫)
+            if (!isGameOver) {
+                const GhostOffsetY = getGhostOffsetY();
+                // 畫筆透明度調成20% 
+                ctx.globalAlpha = 0.2;
+                // 畫出目前方塊
+                for (let r = 0; r < piece.shape.length; r++) {
+                    for (let c = 0; c < piece.shape[r].length; c++) {
+                        if (piece.shape[r][c] !== 0) {
+                            drawBlock(piece.x + c, piece.y + GhostOffsetY + r, piece.color)
+                        }
+                    }
+                }
+                // 畫完立刻調回 100% 不透明，不然真實方塊也會變透明！
+                ctx.globalAlpha = 1;
+            }
+
+            // 目前正在掉落的方塊
             for (let r = 0; r < piece.shape.length; r++) {
                 for (let c = 0; c < piece.shape[r].length; c++) {
                     if (piece.shape[r][c] !== 0) {
-                        drawBlock(piece.x + c, piece.y + r, piece.color)
+                        drawBlock(piece.x + c, piece.y + r, piece.color);
                     }
                 }
             }
+
         }
         // 要在draw()第一次呼叫之前先呼叫，不然畫面不會有形狀。
         // 一定要在draw();的正上方讓 board 先建立好再產生第一顆方塊，第 6 步做「遊戲結束判定」時才不會找不到 board
@@ -397,6 +416,18 @@
             // 全部格子都檢查完沒撞到，才回傳 false
             return false;
         };
+
+        // 半透明「落點影子（Ghost Piece）」
+        // 計算落點影子距離目前方塊還要往下幾格。
+        function getGhostOffsetY() {
+            // 宣告一個暫時變數OffsetY
+            // 使用 While 去偵測y軸，如果還有空間，就會一直回傳y的落點影子。
+            let offsetY = 0;
+            while (!collide(0, offsetY + 1)) {
+                offsetY++;
+            }
+            return offsetY;
+        }
 
         // 空白鍵快速下降 (直接掉到最底並固定)
         // 想法很直白：
