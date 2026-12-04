@@ -8,11 +8,31 @@
 </head>
 
 <body>
-    <!-- 記分板 -->
-    <div><span id="score">0</span></div>
 
+    <!-- 記分板 -->
+    <div>分數: <span id="score">0</span></div>
+
+    <!-- 裝下一個形狀 -->
+    <div style="margin-top: 10px;">下一個:</div>
+    <canvas id="next" width="80" height="80" style="border: 1px solid #000;"></canvas>
+
+    <!-- 按鈕 -->
+    <div style="margin-top: 10px;">
+        <button id="restartBtn">重新開始</button>
+    </div>
+
+    <!-- 遊戲主畫面 -->
     <canvas id="tetris" width="200" height="400" style="border: 1px solid #000;"></canvas>
     <script>
+        // 紀錄下一個方塊形狀
+        const nextCanvas = document.getElementById('next');
+        const nextCtx = nextCanvas.getContext('2d');
+        // 暫時存放下一顆即將上場的方塊
+        let nextPiece = null;
+
+        // 重新開始按鈕
+        const restartBtn = document.getElementById('restartBtn');
+
         // 分數紀錄
         const scoreElem = document.getElementById('score');
         let score = 0;
@@ -59,13 +79,13 @@
         // 設定一個變數存對應形狀的顏色矩陣
         const COLORS = ['cyan', 'yellow', 'purple', 'green', 'red', 'blue', 'orange'];
 
-        // 產生新方塊
-        // 這個函式要做三件事情:
-        //  1.隨機抽出 0 到 6 的整數:
-        //  2.抓出對應形狀與顏色，組裝成新的 piece 物件:
-        //  3.記得在網頁一開始呼叫 draw(); 的正上方，先呼叫一
-        //    次spawnPiece();，畫面上才會有第一顆方塊。
-        function spawnPiece() {
+        // 把產生新方塊拆成「抽卡」和「上場交接」兩個部分
+        // 以前是每次要用才現場抽；有了預覽區後，改成「候
+        // 選區的人上場，再抽一顆新的去候選區排隊」:
+
+        // 小工具: 單純負責隨機抽出一顆新方塊並回傳
+        // 單獨寫一個隨機產生新方塊的方法
+        function createRandomPiece() {
             // 0~6 隨機整數
             const idx = Math.floor(Math.random() * SHAPES.length);
 
@@ -73,14 +93,32 @@
             const shape = SHAPES[idx];
             const color = COLORS[idx];
 
-            // 現在這個 piece 物件有 7 個形狀和顏色
-            piece = {
+            //  直接回傳，不用另外存變數裝物件
+            return {
                 // 置中公式
-                x: Math.floor((COLS - SHAPES[idx][0].length) / 2),
+                x: Math.floor((COLS - shape[0].length) / 2),
                 y: 0,
                 shape: shape,
                 color: color
+            };
+
+        }
+
+        // 改寫原本的 spawnPiece()
+        function spawnPiece() {
+            // 如果候選區已經有方塊，就讓他上場；剛開局還沒抽過，就先抽一顆
+            if (nextPiece !== null) {
+                piece = nextPiece;
             }
+            // 馬上幫候選區補進下一顆，並畫到右側預覽畫布
+            else {
+                piece = createRandomPiece();
+            }
+
+            // 馬上幫候選區補進下一顆，並畫到「下一個」預覽畫布
+            nextPiece = createRandomPiece();
+            drawNext();
+
             // 一出生就撞到頂部，代表到頂端了
             if(collide(0,0)){
                 isGameOver = true;
@@ -89,16 +127,86 @@
             }
         }
 
+        // 在畫布上畫出下一顆方塊
+        // 寫法跟主畫布畫 piece 幾乎一模一樣，
+        // 只是把畫筆換成 nextCtx，座標直接從 (0, 0) 畫起：
+        function drawNext() {
+            // 清空畫布
+            nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+
+            // 將下一顆要畫的方塊固定在next的畫布上
+            for (let r = 0; r < nextPiece.shape.length; r++) {
+                for (let c = 0; c < nextPiece.shape[r].length; c++) {
+                    if (nextPiece.shape[r][c] !== 0) {
+                        nextCtx.fillStyle = nextPiece.color;
+                        nextCtx.fillRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+                        nextCtx.strokeStyle = 'black';
+                        nextCtx.strokeRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+
+                    }
+                }
+            }
+        }
+
+        // 重新開始按鈕設定
+        function restartGame(){
+            // 清空主畫面的畫布
+            board = Array.from({length: ROWS}, () => Array(COLS).fill(0))
+            score = 0;
+            scoreElem.textContent = score;
+            isGameOver = false;
+            nextPiece = null;
+
+            spawnPiece();
+            draw();
+
+            // 重要小細節：
+            // 讓按鈕失去焦點，避免等一下按空白鍵快速下降時不小心又觸發「重新開始」 
+            restartBtn.blur();
+        }
+
+        restartBtn.addEventListener('click', restartGame);
+        // // 產生新方塊
+        // // 這個函式要做三件事情:
+        // //  1.隨機抽出 0 到 6 的整數:
+        // //  2.抓出對應形狀與顏色，組裝成新的 piece 物件:
+        // //  3.記得在網頁一開始呼叫 draw(); 的正上方，先呼叫一
+        // //    次spawnPiece();，畫面上才會有第一顆方塊。
+        // function spawnPiece() {
+        //     // 0~6 隨機整數
+        //     const idx = Math.floor(Math.random() * SHAPES.length);
+
+        //     // 先把矩陣轉成變數再裝到 piece 物件上
+        //     const shape = SHAPES[idx];
+        //     const color = COLORS[idx];
+
+        //     // 現在這個 piece 物件有 7 個形狀和顏色
+        //     piece = {
+        //         // 置中公式
+        //         x: Math.floor((COLS - SHAPES[idx][0].length) / 2),
+        //         y: 0,
+        //         shape: shape,
+        //         color: color
+        //     }
+        //     // 一出生就撞到頂部，代表到頂端了
+        //     if(collide(0,0)){
+        //         isGameOver = true;
+        //         draw();
+        //         alert('遊戲結束！你的分數是：'+ score);
+        //     }
+        // }
+
         // 落地固定
         function lockPiece() {
             for (let r = 0; r < piece.shape.length; r++) {
                 for (let c = 0; c < piece.shape[r].length; c++) {
                     if (piece.shape[r][c] !== 0) {
                         board[piece.y + r][piece.x + c] = piece.color;
-                        clearLines(); // 落地消橫列
                     }
                 }
             }
+            // 等整顆方塊 4 格都寫進盤面後，再統一檢查消行
+            clearLines(); // 落地消橫列
         }
 
         // 消行函式 clearLines()
@@ -428,7 +536,7 @@
 
         // 鍵盤監聽事件
         function keydownEvent(e) {
-            if(isGameOver) return;
+            if (isGameOver) return;
             if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].includes(e.code)) {
                 e.preventDefault();
             }
@@ -441,7 +549,7 @@
                 piece.y++;
             }
             // 測試用
-            else if (e.code === 'ArrowUp' || e.code === 'KeyX' && !e.repeat) {
+            else if ((e.code === 'ArrowUp' || e.code === 'KeyX') && !e.repeat) {
                 rotatePiece(1); // 順轉
             } else if (e.code === 'KeyZ' && !e.repeat) {
                 rotatePiece(-1); // 逆轉
