@@ -16,6 +16,10 @@
     <div style="margin-top: 10px;">下一個:</div>
     <canvas id="next" width="80" height="80" style="border: 1px solid #000;"></canvas>
 
+    <!-- 暫時存放區 -->
+    <div style="margin-top: 10px;">暫時存放區:</div>
+    <canvas id="hold" width="80" height="80" style="border: 1px solid #000;"></canvas>
+
     <!-- 按鈕 -->
     <div style="margin-top: 10px;">
         <button id="restartBtn">重新開始</button>
@@ -24,11 +28,22 @@
     <!-- 遊戲主畫面 -->
     <canvas id="tetris" width="200" height="400" style="border: 1px solid #000;"></canvas>
     <script>
-        // 紀錄下一個方塊形狀
+        // 抓紀錄下一個方塊形狀的畫布與畫筆
         const nextCanvas = document.getElementById('next');
         const nextCtx = nextCanvas.getContext('2d');
         // 暫時存放下一顆即將上場的方塊
         let nextPiece = null;
+
+        // 抓紀錄暫時存放區的畫布與畫筆
+        const holdCanvas = document.getElementById('hold');
+        const holdCtx = holdCanvas.getContext('2d');
+
+        // 暫時存放區的方塊物件
+        let holdIdx = null; // 記住方塊編號(0~6)，一開始暫時存放區是空的
+
+        // 控制「暫時存放區」只能按一次，直到下一顆方塊上場才可以再按
+        let canHold = true; // 每回合只能換一次 (防止狂按 C 無限拖延時間)
+
 
         // 重新開始按鈕
         const restartBtn = document.getElementById('restartBtn');
@@ -40,7 +55,7 @@
         // 紀錄遊戲是否結束
         let isGameOver = false;
 
-        // 抓畫布與設定常數
+        // 抓畫布與畫筆
         const canvas = document.getElementById('tetris');
         const ctx = canvas.getContext('2d');
 
@@ -83,26 +98,54 @@
         // 以前是每次要用才現場抽；有了預覽區後，改成「候
         // 選區的人上場，再抽一顆新的去候選區排隊」:
 
-        // 小工具: 單純負責隨機抽出一顆新方塊並回傳
-        // 單獨寫一個隨機產生新方塊的方法
-        function createRandomPiece() {
-            // 0~6 隨機整數
-            const idx = Math.floor(Math.random() * SHAPES.length);
+        // 改寫原本的createRandomPiece()
+        // 原因:
+        // 如果你把方塊轉到一半、掉到半空中才按暫存，
+        // 之後換回來時應該要回到最上面正中間、恢復原本方向。
+        // 只要把原本的 createRandomPiece() 拆成兩個超短的小函式，
+        // 讓每個方塊順便記住自己的編號 idx 就能輕鬆做到:
 
-            // 先把矩陣轉成變數再裝到 piece 物件上
+        // 給一個編號 (0~6)，做出一個全新的初始方塊物件，並回傳出去
+        function createPiece(idx) {
             const shape = SHAPES[idx];
             const color = COLORS[idx];
 
-            //  直接回傳，不用另外存變數裝物件
             return {
-                // 置中公式
                 x: Math.floor((COLS - shape[0].length) / 2),
                 y: 0,
                 shape: shape,
-                color: color
+                color: color,
+                idx: idx // 記住自己的編號，方便暫存區換回來時復原
             };
-
         }
+
+        // 隨機抽出一個編號 (0~6)，再交給 createPiece() 做出方塊
+        function createRandomPiece() {
+            const idx = Math.floor(Math.random() * SHAPES.length);
+            return createPiece(idx);
+        }
+
+
+        // // 小工具: 單純負責隨機抽出一顆新方塊並回傳
+        // // 單獨寫一個隨機產生新方塊的方法
+        // function createRandomPiece() {
+        //     // 0~6 隨機整數
+        //     const idx = Math.floor(Math.random() * SHAPES.length);
+
+        //     // 先把矩陣轉成變數再裝到 piece 物件上
+        //     const shape = SHAPES[idx];
+        //     const color = COLORS[idx];
+
+        //     //  直接回傳，不用另外存變數裝物件
+        //     return {
+        //         // 置中公式
+        //         x: Math.floor((COLS - shape[0].length) / 2),
+        //         y: 0,
+        //         shape: shape,
+        //         color: color
+        //     };
+
+        // }
 
         // 改寫原本的 spawnPiece()
         function spawnPiece() {
@@ -127,45 +170,6 @@
             }
         }
 
-        // 在畫布上畫出下一顆方塊
-        // 寫法跟主畫布畫 piece 幾乎一模一樣，
-        // 只是把畫筆換成 nextCtx，座標直接從 (0, 0) 畫起：
-        function drawNext() {
-            // 清空畫布
-            nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
-
-            // 將下一顆要畫的方塊固定在next的畫布上
-            for (let r = 0; r < nextPiece.shape.length; r++) {
-                for (let c = 0; c < nextPiece.shape[r].length; c++) {
-                    if (nextPiece.shape[r][c] !== 0) {
-                        nextCtx.fillStyle = nextPiece.color;
-                        nextCtx.fillRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
-                        nextCtx.strokeStyle = 'black';
-                        nextCtx.strokeRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
-
-                    }
-                }
-            }
-        }
-
-        // 重新開始按鈕設定
-        function restartGame() {
-            // 清空主畫面的畫布
-            board = Array.from({ length: ROWS }, () => Array(COLS).fill(0))
-            score = 0;
-            scoreElem.textContent = score;
-            isGameOver = false;
-            nextPiece = null;
-
-            spawnPiece();
-            draw();
-
-            // 重要小細節：
-            // 讓按鈕失去焦點，避免等一下按空白鍵快速下降時不小心又觸發「重新開始」 
-            restartBtn.blur();
-        }
-
-        restartBtn.addEventListener('click', restartGame);
         // // 產生新方塊
         // // 這個函式要做三件事情:
         // //  1.隨機抽出 0 到 6 的整數:
@@ -196,6 +200,96 @@
         //     }
         // }
 
+
+        // 在畫布上畫出下一顆方塊
+        // 寫法跟主畫布畫 piece 幾乎一模一樣，
+        // 只是把畫筆換成 nextCtx，座標直接從 (0, 0) 畫起：
+        function drawNext() {
+            // 清空畫布
+            nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+
+            // 將下一顆要畫的方塊固定在next的畫布上
+            for (let r = 0; r < nextPiece.shape.length; r++) // 口訣: c 就是 x ，r 就是 y 
+            {
+                for (let c = 0; c < nextPiece.shape[r].length; c++) {
+                    if (nextPiece.shape[r][c] !== 0) // 只要格子不是 0，就畫出方塊
+                    {
+                        nextCtx.fillStyle = nextPiece.color;
+                        nextCtx.fillRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+                        nextCtx.strokeStyle = 'black';
+                        nextCtx.strokeRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+
+                    }
+                }
+            }
+        }
+
+        // 畫出暫時存放區的方塊
+        // 寫法與 drawNext() 幾乎一模一樣，只是畫筆換成 holdCtx，座標直接從 (0, 0) 畫起：
+        function drawHold() {
+            // 清空畫布
+            holdCtx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+
+            // 如果暫時存放區是空的，就不用畫
+            if (holdIdx === null) {
+                return;
+            }
+
+            // 將暫時存放區的方塊固定在hold的畫布上
+            for (let r = 0; r < SHAPES[holdIdx].length; r++) {
+                for (let c = 0; c < SHAPES[holdIdx][r].length; c++) {
+                    if (SHAPES[holdIdx][r][c] !== 0) {
+                        holdCtx.fillStyle = COLORS[holdIdx];
+                        holdCtx.fillRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+                        holdCtx.strokeStyle = 'black';
+                        holdCtx.strokeRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+                    }
+                }
+            }
+        }
+
+        // 執行暫存與交換
+        function holdPiece() {
+            if (!canHold) return; // 這回合已經換過了，擋下來
+
+            if (holdIdx === null) {
+                // 情況 1：暫存區是空的 -> 把目前方塊存進去，叫下一顆上場
+                holdIdx = piece.idx;
+                spawnPiece();
+            } else {
+                // 情況 2：暫存區有方塊 -> 交換編號，並用舊暫存編號做出一顆全新的方塊上場
+                const tempIdx = holdIdx;
+                holdIdx = piece.idx;
+                piece = createPiece(tempIdx);
+            }
+
+            canHold = false; // 鎖住暫存權限，等這顆方塊落地後才解鎖
+            drawHold();
+        }
+
+        // 重新開始按鈕設定
+        function restartGame() {
+            // 清空主畫面的畫布
+            board = Array.from({ length: ROWS }, () => Array(COLS).fill(0))
+            score = 0;
+            scoreElem.textContent = score; // 分數歸零
+            isGameOver = false;
+            nextPiece = null; // 清空下一顆方塊
+
+            holdIdx = null; // 清空暫時存放區
+            canHold = true; // 重置暫存權限
+            drawHold(); // 清空暫時存放區畫布
+            spawnPiece();  // 產生新方塊
+            draw();        // 重新繪製整個畫面 
+
+            // 重要小細節：
+            // 讓按鈕失去焦點，避免等一下按空白鍵快速下降時不小心又觸發「重新開始」 
+            restartBtn.blur();
+            // 補充: 這裡的 blur() 是 HTMLButtonElement 的方法，會讓按鈕失去焦點。
+        }
+
+        restartBtn.addEventListener('click', restartGame);
+
         // 落地固定
         function lockPiece() {
             for (let r = 0; r < piece.shape.length; r++) {
@@ -207,6 +301,7 @@
             }
             // 等整顆方塊 4 格都寫進盤面後，再統一檢查消行
             clearLines(); // 落地消橫列
+            canHold = true; // 落地後才可以再按暫存，避免一直交換。
         }
 
         // 消行函式 clearLines()
@@ -224,10 +319,10 @@
                 // 如果這一列裡面「不包含 0」，代表整列都被方塊填滿了
                 if (!board[r].includes(0)) {
                     // .splice 新增或刪除索引中的一個元素，這裡是要刪除元素
-                    // 1. 
+                    // 1. 把這滿的一列刪掉
                     board.splice(r, 1)
 
-                    // 2.
+                    // 2. 在盤面最頂端補回一條全新的空白橫列
                     let emptyRow = [];
                     for (let c = 0; c < COLS; c++) {
                         emptyRow.push(0);
@@ -246,17 +341,12 @@
                     // 簡易寫法
                     // board.unshift(Array(COLS).fill(0));
 
-                    // 3.
+                    // 3. 加分並更新畫面數字
                     score += 100;
                     scoreElem.textContent = score;
-                    // 4.
+                    // 4. 細節補充: 上面的排掉下來補位了，讓 r++ 再檢查一次同一列 (避免連續消兩列時漏掉)
                     r++;
                 }
-                //  1. 把這滿的一列刪掉
-                //  2. 在盤面最頂端補回一條全新的空白橫列
-                //  3. 加分並更新畫面數字
-                //  4. 細節補充: 上面的排掉下來補位了，讓 r++ 再檢查一次同一列 (避免連續消兩列時漏掉)
-
             }
         }
 
@@ -347,9 +437,10 @@
             // 口訣: c 就是 x ，r 就是 y 
             for (let r = 0; r < ROWS; r++) {
                 for (let c = 0; c < COLS; c++) {
-                    if (board[r][c] !== 0) {
+                    if (board[r][c] !== 0) // 只要格子不是 0，就畫出方塊 
+                    {
                         // 注意順序是先 c 再 r
-                        drawBlock(c, r, board[r][c]);
+                        drawBlock(c, r, board[r][c]); // 盤面上已經固定的方塊
                     }
 
                 }
@@ -421,7 +512,7 @@
         // 計算落點影子距離目前方塊還要往下幾格。
         function getGhostOffsetY() {
             // 宣告一個暫時變數OffsetY
-            // 使用 While 去偵測y軸，如果還有空間，就會一直回傳y的落點影子。
+            // 使用 While 去偵測y軸，如果還有空間，就會一直回傳 y 的落點影子。
             let offsetY = 0;
             while (!collide(0, offsetY + 1)) {
                 offsetY++;
@@ -585,7 +676,9 @@
             } else if (e.code === 'KeyZ' && !e.repeat) {
                 rotatePiece(-1); // 逆轉
             } else if (e.code === 'Space' && !e.repeat) {
-                hardDrop();
+                hardDrop(); // 按空白鍵快速下降
+            }else if (e.code === 'KeyC' && !e.repeat) {
+                holdPiece(); // 按 C 鍵暫存方塊
             }
             draw();
         };
