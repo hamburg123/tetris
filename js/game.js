@@ -494,7 +494,7 @@ function draw() {
         ctx.fillStyle = 'white';
         ctx.font = '20px Arial';
         ctx.textAlign = 'center';
-        ctx.fillText('暫停中', canvas.width / 2, canvas.height / 2);
+        ctx.fillText('PAUSED', canvas.width / 2, canvas.height / 2);
     }
 
 }

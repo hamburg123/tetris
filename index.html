@@ -32,19 +32,19 @@
       <!-- 左欄：暫存區＋簡易操作提示 -->
       <aside class="side-panel d-flex flex-column gap-3">
         <section class="nes-box p-3 text-center">
-          <h2 class="box-title">方塊暫存區</h2>
+          <h2 class="box-title">HOLD</h2>
           <canvas id="hold" width="100" height="100"></canvas>
         </section>
 
         <section class="nes-box controls-hint p-3">
-          <h2 class="box-title text-center">按鍵說明</h2>
+          <h2 class="box-title text-center">KEYS</h2>
           <ul class="list-unstyled mb-0">
-            <li>← → 移動</li>
-            <li>↑ / X 順轉</li>
-            <li>Z 逆轉</li>
-            <li>空白鍵 速降</li>
-            <li>C 暫存</li>
-            <li>P 暫停</li>
+            <li>← → MOVE</li>
+            <li>↑/X ROTATE</li>
+            <li>Z RE-ROTATE</li>
+            <li>SPACE DROP</li>
+            <li>C HOLD</li>
+            <li>P PAUSE</li>
           </ul>
         </section>
       </aside>
@@ -57,26 +57,26 @@
       <!-- 右欄：下一顆預覽＋分數等級＋按鈕 -->
       <aside class="side-panel d-flex flex-column gap-3">
         <section class="nes-box p-3 text-center">
-          <h2 class="box-title">下一顆方塊</h2>
+          <h2 class="box-title">NEXT</h2>
           <canvas id="next" width="100" height="100"></canvas>
         </section>
 
         <section class="nes-box p-3 text-center d-flex flex-column gap-3">
           <div class="d-flex flex-column gap-1">
-            <span class="stat-label">分數</span>
+            <span class="stat-label">SCORE</span>
             <span id="score" class="stat-value">0</span>
           </div>
           <div class="d-flex flex-column gap-1">
-            <span class="stat-label">消除的總行數</span>
+            <span class="stat-label">LINES</span>
             <span id="lines" class="stat-value">0</span>
           </div>
           <div class="d-flex flex-column gap-1">
-            <span class="stat-label">等級</span>
+            <span class="stat-label">LEVEL</span>
             <span id="level" class="stat-value">1</span>
           </div>
         </section>
 
-        <button id="restartBtn" class="btn nes-btn rounded-0 w-100">重新開始</button>
+        <button id="restartBtn" class="btn nes-btn rounded-0 w-100">RESTART</button>
       </aside>
     </main>
   </div>
