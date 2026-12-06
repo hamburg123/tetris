@@ -11,14 +11,16 @@
 
     <!-- 記分板 -->
     <div>分數: <span id="score">0</span></div>
+    <div>消除行數: <span id="lines">0</span></div>
+    <div>等級: <span id="level">1</span></div>
 
     <!-- 裝下一個形狀 -->
     <div style="margin-top: 10px;">下一個:</div>
-    <canvas id="next" width="80" height="80" style="border: 1px solid #000;"></canvas>
+    <canvas id="next" width="100" height="100" style="border: 1px solid #000;"></canvas>
 
     <!-- 暫時存放區 -->
     <div style="margin-top: 10px;">暫時存放區:</div>
-    <canvas id="hold" width="80" height="80" style="border: 1px solid #000;"></canvas>
+    <canvas id="hold" width="100" height="100" style="border: 1px solid #000;"></canvas>
 
     <!-- 按鈕 -->
     <div style="margin-top: 10px;">
@@ -26,7 +28,7 @@
     </div>
 
     <!-- 遊戲主畫面 -->
-    <canvas id="tetris" width="200" height="400" style="border: 1px solid #000;"></canvas>
+    <canvas id="tetris" width="250" height="500" style="border: 1px solid #000;"></canvas>
     <script>
         // 抓紀錄下一個方塊形狀的畫布與畫筆
         const nextCanvas = document.getElementById('next');
@@ -52,31 +54,49 @@
         const scoreElem = document.getElementById('score');
         let score = 0;
 
+        // 消除行數紀錄
+        const linesElem = document.getElementById('lines');
+        let lines = 0; // 累計消了幾行
+
+        // 等級紀錄
+        const levelElem = document.getElementById('level');
+        let level = 1; // 遊戲等級，會影響方塊下落速度
+
         // 紀錄遊戲是否結束
         let isGameOver = false;
+
+        //  是否暫停
+        let isPaused = false;
+
+        // 記住計時器編號，升級更換速度時才能停掉舊的計時器
+        let timerId = null;
+
+        // 形狀抽籤袋子
+        let bag = [];
 
         // 抓畫布與畫筆
         const canvas = document.getElementById('tetris');
         const ctx = canvas.getContext('2d');
 
         // 設定格子大小: 宣告三個常數
-        const BLOCK_SIZE = 20;
+        const BLOCK_SIZE = 25;
         const COLS = 10;
         const ROWS = 20;
 
         // 宣告 piece 方塊物件
-        let piece
-            // = {
-            //     x: 3,
-            //     y: 0,
-            //     shape: [
-            //         [0, 1, 0],
-            //         [1, 1, 1],
-            //         [0, 0, 0]
-            //     ],
-            //     color: 'purple'
-            // }
-            ;
+        // let piece= {
+        //         x: 3,
+        //         y: 0,
+        //         shape: [
+        //             [0, 1, 0],
+        //             [1, 1, 1],
+        //             [0, 0, 0]
+        //         ],
+        //         color: 'purple'
+        //     };
+
+        // 宣告一個變數存放目前正在掉落的方塊物件
+        let piece = null;
 
         // 設定 7 種經典方塊形狀，存成矩陣 
         // (已補成正方形，方便第 5 步旋轉，例如，T轉之類的。)
@@ -119,11 +139,41 @@
             };
         }
 
-        // 隨機抽出一個編號 (0~6)，再交給 createPiece() 做出方塊
+        // 改用(fisher-yates)洗牌法，從 0~6 的陣列裡隨機抽出一個編號，並回傳出去
+        // 說明:
+        // 以前純隨機有可能連續來 4 顆 S 方塊，或是 20 顆都不來長條 I。
+        // 洗牌法的規則是把 0～6 裝進袋子洗牌，抽光再補一袋，保證每 7 顆一定 7 種形狀都會出現一次
+        function refillBag() {
+            // 先把 0~6 的陣列洗牌
+            bag = [0, 1, 2, 3, 4, 5, 6];
+            for (let i = bag.length - 1; i > 0; i--) // 從最後一個索引開始往前掃描 
+            {
+                const j = Math.floor(Math.random() * (i + 1)); // 產生一個 0~i 的隨機整數
+                const temp = bag[i]; // 暫存 bag[i] 的值
+                bag[i] = bag[j]; // 把 bag[j] 的值放到 bag[i]
+                bag[j] = temp; // 把暫存的值放到 bag[j]
+
+                // 交換 bag[i] 與 bag[j] 的位置(ES6 解構賦值寫法)
+                // [bag[i], bag[j]] = [bag[j], bag[i]];
+            }
+        }
+
+        // 改寫原本的 createRandomPiece()，從洗牌後的 bag 裡抽出一個編號，並回傳出去
         function createRandomPiece() {
-            const idx = Math.floor(Math.random() * SHAPES.length);
+            // 如果袋子裡已經沒有方塊了，就補滿一袋
+            if (bag.length === 0) {
+                refillBag();
+            }
+            // 從袋子裡抽出最後一個編號，並回傳出去
+            const idx = bag.pop();
             return createPiece(idx);
         }
+
+        // // 隨機抽出一個編號 (0~6)，再交給 createPiece() 做出方塊
+        // function createRandomPiece() {
+        //     const idx = Math.floor(Math.random() * SHAPES.length);
+        //     return createPiece(idx);
+        // }
 
 
         // // 小工具: 單純負責隨機抽出一顆新方塊並回傳
@@ -272,15 +322,26 @@
             // 清空主畫面的畫布
             board = Array.from({ length: ROWS }, () => Array(COLS).fill(0))
             score = 0;
+            level = 1; // 等級歸零
+            lines = 0; // 消除行數歸零
+
             scoreElem.textContent = score; // 分數歸零
+            linesElem.textContent = lines; // 更新畫面上的消除行數
+            levelElem.textContent = level; // 更新畫面上的等級
+
             isGameOver = false;
+            isPaused = false; // 遊戲恢復
+
             nextPiece = null; // 清空下一顆方塊
 
             holdIdx = null; // 清空暫時存放區
             canHold = true; // 重置暫存權限
+            bag = []; // 清空抽籤袋子，避免重開後還有舊的方塊順序
+
             drawHold(); // 清空暫時存放區畫布
             spawnPiece();  // 產生新方塊
             draw();        // 重新繪製整個畫面 
+            startTimer(); // 重新啟動計時器，讓方塊掉落速度變快
 
             // 重要小細節：
             // 讓按鈕失去焦點，避免等一下按空白鍵快速下降時不小心又觸發「重新開始」 
@@ -314,6 +375,9 @@
 
         // 檢查並消除填滿的橫列
         function clearLines() {
+
+            let cleared = 0; // 【修正 1】宣告變數，記錄這回合消了幾行
+
             // 從最底下的(ROWS - 1) 往上檢查到最上面 (0)
             for (let r = ROWS - 1; r >= 0; r--) {
                 // 如果這一列裡面「不包含 0」，代表整列都被方塊填滿了
@@ -342,14 +406,36 @@
                     // board.unshift(Array(COLS).fill(0));
 
                     // 3. 加分並更新畫面數字
-                    score += 100;
-                    scoreElem.textContent = score;
+                    // score += 100;
+                    // 迴圈裡這行已經用不到了，可以刪掉：
+                    // scoreElem.textContent = score;
+
+                    cleared++; // 【修正 2】改成累加消行數，移掉原本的 score += 100
                     // 4. 細節補充: 上面的排掉下來補位了，讓 r++ 再檢查一次同一列 (避免連續消兩列時漏掉)
                     r++;
                 }
             }
-        }
 
+            // 如果這回合有消到行，統一結算分數與等級
+            if (cleared > 0) {
+                // 一次消 1, 2, 3, 4 行，分數分別是 100, 300, 500, 800
+                const linePoints = [0, 100, 300, 500, 800];
+                score += linePoints[cleared] * level; // 分數乘上等級
+                lines += cleared; // 累計消了幾行
+
+                // 每消 10 行就升級
+                const newLevel = Math.floor(lines / 10) + 1;
+                if (newLevel > level) {
+                    level = newLevel;
+                    startTimer(); // 升級後重新啟動計時器，讓方塊掉落速度變快
+                }
+
+                // 更新畫面上的分數、消行數與等級
+                scoreElem.textContent = score;
+                linesElem.textContent = lines;
+                levelElem.textContent = level;
+            }
+        }
 
         // 建立空白盤面
         // 目的: 在記憶體裡建立一張空白表格，全部填滿0，當作遊戲的「盤面紀錄本」
@@ -414,14 +500,27 @@
 
         // 單格畫布
         function drawBlock(x, y, color) {
-            // 幫畫筆沾顏色
+
+            // 計算畫布上的座標 
+            const px = x * BLOCK_SIZE;
+            const py = y * BLOCK_SIZE;
+
+            // 方塊主色
             ctx.fillStyle = color;
-            // 畫實心正方形
-            ctx.fillRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+            ctx.fillRect(px, py, BLOCK_SIZE, BLOCK_SIZE);
+
+            // 畫出半透明的白色邊框，讓方塊看起來有立體感
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'; // 半透明白色
+            // 畫出上邊框和左邊框，寬度各 4px，內縮 2px
+            ctx.fillRect(px + 2, py + 2, BLOCK_SIZE - 4, 4);
+            ctx.fillRect(px + 2, py + 2, 4, BLOCK_SIZE - 4);
+
             // 設定邊框顏色
             ctx.strokeStyle = 'black';
-            // 畫邊框
-            ctx.strokeRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+            // 設定邊框寬度
+            ctx.lineWidth = 2;
+            // 畫出方塊邊框
+            ctx.strokeRect(px, py, BLOCK_SIZE, BLOCK_SIZE);
         }
         // //印出方塊
         // drawBlock(0, 0, 'green');
@@ -432,6 +531,18 @@
         function draw() {
             // 清空畫布
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+
+            // 畫出盤面格線
+            ctx.strokeStyle = '#222'; // 格線顏色
+            ctx.lineWidth = 1; // 格線寬度
+
+            // 畫出格線
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    ctx.strokeRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+                }
+            }
 
             // 畫出盤面
             // 口訣: c 就是 x ，r 就是 y 
@@ -470,6 +581,16 @@
                         drawBlock(piece.x + c, piece.y + r, piece.color);
                     }
                 }
+            }
+
+            // 如果正在暫停，蓋上一層半透明黑色遮罩，並顯示「暫停中」文字
+            if (isPaused) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = 'white';
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('暫停中', canvas.width / 2, canvas.height / 2);
             }
 
         }
@@ -659,6 +780,16 @@
         // 鍵盤監聽事件
         function keydownEvent(e) {
             if (isGameOver) return;
+
+            // 按 P 鍵暫停遊戲
+            if (e.code === 'KeyP' && !e.repeat) {
+                isPaused = !isPaused; // 切換暫停狀態
+                draw(); // 重新繪製畫面，顯示暫停訊息或恢復遊戲
+                return; // 不要再往下執行，避免按 P 鍵時還會移動方塊
+            }
+
+            if (isPaused) return; // 遊戲暫停時不處理其他按鍵
+
             if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].includes(e.code)) {
                 e.preventDefault();
             }
@@ -677,7 +808,7 @@
                 rotatePiece(-1); // 逆轉
             } else if (e.code === 'Space' && !e.repeat) {
                 hardDrop(); // 按空白鍵快速下降
-            }else if (e.code === 'KeyC' && !e.repeat) {
+            } else if (e.code === 'KeyC' && !e.repeat) {
                 holdPiece(); // 按 C 鍵暫存方塊
             }
             draw();
@@ -690,16 +821,41 @@
         // 裝著每隔一段時間就要跑一次的程式碼(寫成 function (){ ... } 效果也完全一樣)。
         // 第二格 500:
         // 間隔時間，單位是毫秒( 1000 是 1 秒，500 就是 0.5 秒掉一格)。
-        setInterval(() => {
-            if (isGameOver) return;
-            if (!collide(0, 1)) {
-                piece.y++;
-            } else {
-                lockPiece();
-                spawnPiece();
+        // setInterval(() => {
+        //     if (isGameOver) return;
+        //     if (!collide(0, 1)) {
+        //         piece.y++;
+        //     } else {
+        //         lockPiece();
+        //         spawnPiece();
+        //     }
+        //     draw();
+        // }, 500);
+
+        // 啟動(或重新設定)下落計時器
+        function startTimer() {
+            // 如果已經有舊計時器再跑，就先清掉舊的，避免重複疊加
+            if (timerId !== null) {
+                clearInterval(timerId);
             }
-            draw();
-        }, 500);
+
+            // 等級越高，間隔時間越短，方塊掉落速度越快
+            const speed = Math.max(100, 500 - (level - 1) * 50); // 最快 100 毫秒掉一格
+            timerId = setInterval(() => // 每隔一段時間就要跑一次的程式碼
+            {
+                if (isGameOver || isPaused) return;
+                if (!collide(0, 1)) {
+                    piece.y++;
+                } else {
+                    lockPiece();
+                    spawnPiece();
+                }
+                draw();
+            }, speed);
+        }
+
+        // 網頁載入完成後，啟動下落計時器
+        startTimer();
     </script>
 </body>
 

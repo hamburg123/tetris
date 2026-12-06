@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TETRIS GAME</title>
+  <link rel="icon" type="image/svg+xml" href="./img/icon.svg">
+
+
+  <!-- 1. 引入 8-bit 復古像素字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+
+  <!-- 2. 先載入 Bootstrap 5.3.8 -->
+  <link rel="stylesheet" href="./css/bootstrap.css">
+
+  <!-- 3. 最後載入自訂樣式，確保能覆寫 Bootstrap 預設外觀 -->
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+
+<body class="text-white d-flex justify-content-center align-items-center min-vh-100">
+  <div class="container py-4 d-flex flex-column align-items-center gap-3">
+    <!-- 頂部標題 -->
+    <header class="text-center">
+      <h1 class="nes-title mb-2">TETRIS</h1>
+    </header>
+
+    <!-- 三欄式遊戲主體：小螢幕自動直排，中等以上螢幕左右三欄並排 -->
+    <main class="d-flex flex-column flex-md-row align-items-center align-items-md-start justify-content-center gap-4">
+      <!-- 左欄：暫存區＋簡易操作提示 -->
+      <aside class="side-panel d-flex flex-column gap-3">
+        <section class="nes-box p-3 text-center">
+          <h2 class="box-title">方塊暫存區</h2>
+          <canvas id="hold" width="100" height="100"></canvas>
+        </section>
+
+        <section class="nes-box controls-hint p-3">
+          <h2 class="box-title text-center">按鍵說明</h2>
+          <ul class="list-unstyled mb-0">
+            <li>← → 移動</li>
+            <li>↑ / X 順轉</li>
+            <li>Z 逆轉</li>
+            <li>空白鍵 速降</li>
+            <li>C 暫存</li>
+            <li>P 暫停</li>
+          </ul>
+        </section>
+      </aside>
+
+      <!-- 中欄：主遊戲畫布 -->
+      <section class="board-container">
+        <canvas id="tetris" width="250" height="500"></canvas>
+      </section>
+
+      <!-- 右欄：下一顆預覽＋分數等級＋按鈕 -->
+      <aside class="side-panel d-flex flex-column gap-3">
+        <section class="nes-box p-3 text-center">
+          <h2 class="box-title">下一顆方塊</h2>
+          <canvas id="next" width="100" height="100"></canvas>
+        </section>
+
+        <section class="nes-box p-3 text-center d-flex flex-column gap-3">
+          <div class="d-flex flex-column gap-1">
+            <span class="stat-label">分數</span>
+            <span id="score" class="stat-value">0</span>
+          </div>
+          <div class="d-flex flex-column gap-1">
+            <span class="stat-label">消除的總行數</span>
+            <span id="lines" class="stat-value">0</span>
+          </div>
+          <div class="d-flex flex-column gap-1">
+            <span class="stat-label">等級</span>
+            <span id="level" class="stat-value">1</span>
+          </div>
+        </section>
+
+        <button id="restartBtn" class="btn nes-btn rounded-0 w-100">重新開始</button>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Bootstrap 5.3.8 JS Bundle（第 12 步做彈出選單與設定視窗會用到） -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- 遊戲主程式 -->
+  <script src="./js/game.js"></script>
+</body>
+
+</html>

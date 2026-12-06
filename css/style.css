@@ -1,13 +1,104 @@
-body,
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-    font-family: "Raleway", Arial, Helvetica, sans-serif
+body {
+    background-color: #111;
+    font-family: 'Press Start 2P', 'Microsoft JhengHei', monospace;
+    /* 復古映像管（CRT）微弱掃描線質感 */
+    background-image: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.03) 0px,
+        rgba(255, 255, 255, 0.03) 1px,
+        transparent 1px,
+        transparent 3px
+    );
 }
 
-.myLink {
-    display: none
+/* 紅白機主標題 */
+.nes-title {
+    font-size: 2rem;
+    color: #fbd000;
+    text-shadow: 4px 4px 0 #e52521;
+    letter-spacing: 4px;
+}
+
+.nes-subtitle {
+    font-size: 0.65rem;
+    color: #aaa;
+    letter-spacing: 2px;
+}
+
+/* 左右側邊欄固定寬度 */
+.side-panel {
+    width: 155px;
+}
+
+/* 紅白機經典直角白框 */
+.nes-box {
+    background-color: #000;
+    border: 4px solid #fff;
+    box-shadow: 4px 4px 0 #444;
+}
+
+.box-title {
+    font-size: 0.75rem;
+    color: #fbd000;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid #555;
+}
+
+/* 主畫布雙層紅白外框 */
+.board-container {
+    background-color: #000;
+    border: 4px solid #fff;
+    box-shadow: 0 0 0 4px #e52521, 8px 8px 0 #333;
+    line-height: 0;
+}
+
+canvas {
+    display: block;
+    background-color: #000;
+    margin: 0 auto;
+}
+
+/* 分數與等級文字 */
+.stat-label {
+    font-size: 0.65rem;
+    color: #aaa;
+}
+
+.stat-value {
+    font-size: 1rem;
+    color: #fff;
+}
+
+/* 左側操作說明 */
+.controls-hint li {
+    font-size: 0.62rem;
+    line-height: 2.1;
+    color: #ddd;
+}
+
+/* 紅白機按鈕（覆寫 Bootstrap .btn 預設樣式） */
+.nes-btn {
+    font-size: 0.75rem;
+    color: #fff;
+    background-color: #e52521;
+    border: 4px solid #fff;
+    box-shadow: 4px 4px 0 #555;
+    padding: 12px 8px;
+    transition: transform 0.05s;
+}
+
+.nes-btn:hover,
+.nes-btn:focus-visible {
+    color: #fff;
+    background-color: #ff3b30;
+    border-color: #fff;
+}
+
+.nes-btn:active {
+    color: #fff !important;
+    background-color: #c81e1a !important;
+    border-color: #fff !important;
+    transform: translate(3px, 3px);
+    box-shadow: 1px 1px 0 #555;
 }
