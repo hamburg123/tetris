@@ -1,14 +1,22 @@
 body {
     background-color: #111;
-    font-family: 'Press Start 2P', 'Microsoft JhengHei', monospace;
+    /* font-family: 'Press Start 2P', 'Microsoft JhengHei', monospace; */
+
+    /* 順序：英數吃 Press Start 2P -> 繁中吃 Cubic 11 -> 缺字補 DotGothic16 -> 系統保底 */
+    font-family: 'Press Start 2P', 'Cubic 11', 'DotGothic16', 'Microsoft JhengHei', monospace;
+
     /* 復古映像管（CRT）微弱掃描線質感 */
-    background-image: repeating-linear-gradient(
-        0deg,
-        rgba(255, 255, 255, 0.03) 0px,
-        rgba(255, 255, 255, 0.03) 1px,
-        transparent 1px,
-        transparent 3px
-    );
+    background-image: repeating-linear-gradient(0deg,
+            rgba(255, 255, 255, 0.03) 0px,
+            rgba(255, 255, 255, 0.03) 1px,
+            transparent 1px,
+            transparent 3px);
+}
+
+/* 引入本地端 Cubic 11（俐方體 11 號） */
+@font-face {
+    font-family: 'Cubic 11';
+    src: url('../fonts/Cubic_11.woff2') format('woff2');
 }
 
 /* 紅白機主標題 */
@@ -20,7 +28,7 @@ body {
 }
 
 .nes-subtitle {
-    font-size: 0.65rem;
+    font-size: 12px;
     color: #aaa;
     letter-spacing: 2px;
 }
@@ -72,8 +80,8 @@ canvas {
 
 /* 左側操作說明 */
 .controls-hint li {
-    font-size: 0.62rem;
-    line-height: 2.1;
+    font-size: 12px;
+    line-height: 2;
     color: #ddd;
 }
 
