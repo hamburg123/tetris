@@ -1,3 +1,47 @@
+// 畫面與模式控制元素
+const startScreen = document.getElementById('startScreen');
+const gameScreen = document.getElementById('gameScreen');
+const classicModeBtn = document.getElementById('classicModeBtn');
+const gravityModeBtn = document.getElementById('gravityModeBtn');
+const modeLabel = document.getElementById('modeLabel');
+const menuBtn = document.getElementById('menuBtn');
+
+// Game Over 遮罩元素
+const gameOverOverlay = document.getElementById('gameOverOverlay');
+const finalScoreElem = document.getElementById('finalScore');
+const overlayRestartBtn = document.getElementById('overlayRestartBtn');
+const overlayMenuBtn = document.getElementById('overlayMenuBtn');
+
+// 按鍵設定 Modal 元素
+const settingsModalElem = document.getElementById('settingsModal');
+const keyBindBtns = document.querySelectorAll('.key-bind-btn');
+const resetKeysBtn = document.getElementById('resetKeysBtn');
+
+// 遊戲啟動與模式狀態
+let isStarted = false;      // 是否已從開機選單進入遊戲
+let gameMode = 'classic';   // 'classic' 經典等速 | 'gravity' 自由落體重力
+
+// 自由落體模式物理變數（單位：格、秒）
+let rafId = null;           // requestAnimationFrame 編號
+let lastFrameTime = 0;      // 上一幀時間戳
+let velocity = 1.2;         // 目前下落速度（格/秒）
+let dropAccumulator = 0;    // 累計下落距離（滿 1 格就 piece.y++）
+
+// 預設與目前生效的按鍵設定
+const DEFAULT_KEYS = {
+    left: 'ArrowLeft',
+    right: 'ArrowRight',
+    down: 'ArrowDown',
+    rotateCW: 'ArrowUp',
+    rotateCCW: 'KeyZ',
+    hardDrop: 'Space',
+    hold: 'KeyC',
+    pause: 'KeyP'
+};
+let keyMap = { ...DEFAULT_KEYS };
+let listeningAction = null; // 正在等待重設的動作名稱
+
+
 // 抓紀錄下一個方塊形狀的畫布與畫筆
 const nextCanvas = document.getElementById('next');
 const nextCtx = nextCanvas.getContext('2d');
@@ -142,12 +186,22 @@ function spawnPiece() {
     // 馬上幫候選區補進下一顆，並畫到「下一個」預覽畫布
     nextPiece = createRandomPiece();
     drawNext();
+    resetGravityDrop();
 
-    // 一出生就撞到頂部，代表到頂端了
+    // // 一出生就撞到頂部，代表到頂端了
+    // if (collide(0, 0)) {
+    //     isGameOver = true;
+    //     draw();
+    //     alert('遊戲結束！你的分數是：' + score);
+    // }
+
+    // 改用畫面內的遮罩
     if (collide(0, 0)) {
         isGameOver = true;
+        stopGameLoop();
         draw();
-        alert('遊戲結束！你的分數是：' + score);
+        finalScoreElem.textContent = score;
+        gameOverOverlay.classList.remove('d-none');
     }
 }
 
@@ -212,11 +266,44 @@ function holdPiece() {
         const tempIdx = holdIdx;
         holdIdx = piece.idx;
         piece = createPiece(tempIdx);
+        // 交換出新的編號，之後要補上這句，才不會繼承上一顆的高速降落。
+        resetGravityDrop();
     }
 
     canHold = false; // 鎖住暫存權限，等這顆方塊落地後才解鎖
     drawHold();
 }
+
+// 開始畫面選單
+function startGame(mode) {
+    gameMode = mode;
+    modeLabel.textContent = mode === 'gravity' ? 'GRAVITY' : 'CLASSIC';
+    isStarted = true;
+
+    startScreen.classList.add('d-none');
+    gameScreen.classList.remove('d-none');
+    restartGame();
+}
+
+// 返回選單
+function backToMenu() {
+    stopGameLoop();
+    isStarted = false;
+    isPaused = false;
+    isGameOver = false;
+
+    gameOverOverlay.classList.add('d-none');
+    gameScreen.classList.add('d-none');
+    startScreen.classList.remove('d-none');
+}
+
+// 按鈕事件
+classicModeBtn.addEventListener('click', () => { classicModeBtn.blur(); startGame('classic'); });
+gravityModeBtn.addEventListener('click', () => { gravityModeBtn.blur(); startGame('gravity'); });
+menuBtn.addEventListener('click', () => { menuBtn.blur(); backToMenu(); });
+overlayRestartBtn.addEventListener('click', () => { overlayRestartBtn.blur(); restartGame(); });
+overlayMenuBtn.addEventListener('click', () => { overlayMenuBtn.blur(); backToMenu(); });
+
 
 // 重新開始按鈕設定
 function restartGame() {
@@ -242,7 +329,9 @@ function restartGame() {
     drawHold(); // 清空暫時存放區畫布
     spawnPiece();  // 產生新方塊
     draw();        // 重新繪製整個畫面 
-    startTimer(); // 重新啟動計時器，讓方塊掉落速度變快
+    // startTimer(); // 重新啟動計時器，讓方塊掉落速度變快
+    startGameLoop();
+    gameOverOverlay.classList.add('d-none');
 
     // 重要小細節：
     // 讓按鈕失去焦點，避免等一下按空白鍵快速下降時不小心又觸發「重新開始」 
@@ -328,7 +417,8 @@ function clearLines() {
         const newLevel = Math.floor(lines / 10) + 1;
         if (newLevel > level) {
             level = newLevel;
-            startTimer(); // 升級後重新啟動計時器，讓方塊掉落速度變快
+            // startTimer(); // 升級後重新啟動計時器，讓方塊掉落速度變快
+            startGameLoop(); // 更換主畫面
         }
 
         // 更新畫面上的分數、消行數與等級
@@ -500,8 +590,10 @@ function draw() {
 }
 // 要在draw()第一次呼叫之前先呼叫，不然畫面不會有形狀。
 // 一定要在draw();的正上方讓 board 先建立好再產生第一顆方塊，第 6 步做「遊戲結束判定」時才不會找不到 board
-spawnPiece();
-draw();
+
+// 第12步有主畫面先別啟動
+// spawnPiece();
+// draw();
 
 // 碰撞偵測
 function collide(offsetX, offsetY, testShape = piece.shape) {
@@ -681,66 +773,261 @@ function rotatePiece(dir) {
 
 }
 
-// 鍵盤監聽事件
-function keydownEvent(e) {
-    if (isGameOver) return;
+// 把鍵盤代碼轉成好讀的顯示文字 (例如 ArrowLeft(←)、KeyC(C))
+function formatKeyCode(code) {
+    const special = {
+        ArrowLeft: '←',
+        ArrowRight: '→',
+        ArrowUp: '↑',
+        ArrowDown: '↓',
+        Space: 'SPACE',
+        ShiftLeft: 'L-SHIFT',
+        ShiftRight: 'R-SHIFT'
+    };
+    if (special[code]) return special[code];
+    if (code.startsWith('Key')) return code.slice(3);
+    if (code.startsWith('Digit')) return code.slice(5);
+    return code;
+}
 
-    // 按 P 鍵暫停遊戲
-    if (e.code === 'KeyP' && !e.repeat) {
-        isPaused = !isPaused; // 切換暫停狀態
-        draw(); // 重新繪製畫面，顯示暫停訊息或恢復遊戲
-        return; // 不要再往下執行，避免按 P 鍵時還會移動方塊
+// 同步更新 Modal 按鈕與左側 KEYS 提示文字
+function updateKeyUI() {
+    keyBindBtns.forEach((btn) => {
+        const action = btn.dataset.action;
+        if (listeningAction === action) {
+            btn.textContent = '請按鍵...';
+            btn.classList.add('listening');
+        } else {
+            btn.textContent = formatKeyCode(keyMap[action]);
+            btn.classList.remove('listening');
+        }
+    });
+
+    document.querySelectorAll('.key-hint').forEach((span) => {
+        const action = span.dataset.hint;
+        span.textContent = formatKeyCode(keyMap[action]);
+    });
+}
+
+// 綁定 Modal 裡面每個按鍵設定按鈕
+keyBindBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+        listeningAction = btn.dataset.action;
+        updateKeyUI();
+        btn.blur();
+    });
+});
+
+// 恢復預設按鍵
+resetKeysBtn.addEventListener('click', () => {
+    keyMap = { ...DEFAULT_KEYS };
+    listeningAction = null;
+    updateKeyUI();
+    resetKeysBtn.blur();
+});
+
+// 關閉 Modal 時若還在等待按鍵，自動取消
+settingsModalElem.addEventListener('hidden.bs.modal', () => {
+    listeningAction = null;
+    updateKeyUI();
+});
+
+// 改寫鍵盤監聽事件 (支援自訂按鍵與設定聆聽)
+function keydownEvent(e) {
+    // 1. 若正在設定新按鍵，直接攔截這次按下的鍵
+    if (listeningAction !== null) {
+        e.preventDefault();
+        if (e.code !== 'Escape') {
+            keyMap[listeningAction] = e.code;
+        }
+        listeningAction = null;
+        updateKeyUI();
+        return;
     }
 
-    if (isPaused) return; // 遊戲暫停時不處理其他按鍵
+    // 2. 還沒點開始或已經結束時，不處理遊戲操作
+    if (!isStarted || isGameOver) return;
 
-    if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].includes(e.code)) {
+    // 避免遊戲按鍵觸發網頁捲動
+    if (Object.values(keyMap).includes(e.code)) {
         e.preventDefault();
     }
 
-    if (e.code === 'ArrowLeft' && !collide(-1, 0)) {
-        piece.x--;
-    } else if (e.code === 'ArrowRight' && !collide(1, 0)) {
-        piece.x++;
-    } else if (e.code === 'ArrowDown' && !collide(0, 1)) {
-        piece.y++;
-    }
-    // 測試用
-    else if ((e.code === 'ArrowUp' || e.code === 'KeyX') && !e.repeat) {
-        rotatePiece(1); // 順轉
-    } else if (e.code === 'KeyZ' && !e.repeat) {
-        rotatePiece(-1); // 逆轉
-    } else if (e.code === 'Space' && !e.repeat) {
-        hardDrop(); // 按空白鍵快速下降
-    } else if (e.code === 'KeyC' && !e.repeat) {
-        holdPiece(); // 按 C 鍵暫存方塊
-    }
-    draw();
-};
-document.addEventListener('keydown', keydownEvent);
-
-// 計時器
-// 啟動(或重新設定)下落計時器
-function startTimer() {
-    // 如果已經有舊計時器再跑，就先清掉舊的，避免重複疊加
-    if (timerId !== null) {
-        clearInterval(timerId);
-    }
-
-    // 等級越高，間隔時間越短，方塊掉落速度越快
-    const speed = Math.max(100, 500 - (level - 1) * 50); // 最快 100 毫秒掉一格
-    timerId = setInterval(() => // 每隔一段時間就要跑一次的程式碼
-    {
-        if (isGameOver || isPaused) return;
-        if (!collide(0, 1)) {
-            piece.y++;
-        } else {
-            lockPiece();
-            spawnPiece();
-        }
+    // 暫停切換
+    if (e.code === keyMap.pause && !e.repeat) {
+        isPaused = !isPaused;
         draw();
-    }, speed);
+        return;
+    }
+    if (isPaused) return;
+
+    if (e.code === keyMap.left && !collide(-1, 0)) {
+        piece.x--;
+    } else if (e.code === keyMap.right && !collide(1, 0)) {
+        piece.x++;
+    } else if (e.code === keyMap.down && !collide(0, 1)) {
+        piece.y++;
+    } else if (e.code === keyMap.rotateCW && !e.repeat) {
+        rotatePiece(1);
+    } else if (e.code === keyMap.rotateCCW && !e.repeat) {
+        rotatePiece(-1);
+    } else if (e.code === keyMap.hardDrop && !e.repeat) {
+        hardDrop();
+    } else if (e.code === keyMap.hold && !e.repeat) {
+        holdPiece();
+    }
+
+    draw();
 }
 
-// 網頁載入完成後，啟動下落計時器
-startTimer();
+// 鍵盤偵測
+document.addEventListener('keydown',keydownEvent);
+
+// 網頁載入後先刷新一次按鍵顯示文字
+updateKeyUI();
+
+// // 鍵盤監聽事件
+// function keydownEvent(e) {
+//     if (isGameOver) return;
+
+//     // 按 P 鍵暫停遊戲
+//     if (e.code === 'KeyP' && !e.repeat) {
+//         isPaused = !isPaused; // 切換暫停狀態
+//         draw(); // 重新繪製畫面，顯示暫停訊息或恢復遊戲
+//         return; // 不要再往下執行，避免按 P 鍵時還會移動方塊
+//     }
+
+//     if (isPaused) return; // 遊戲暫停時不處理其他按鍵
+
+//     if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].includes(e.code)) {
+//         e.preventDefault();
+//     }
+
+//     if (e.code === 'ArrowLeft' && !collide(-1, 0)) {
+//         piece.x--;
+//     } else if (e.code === 'ArrowRight' && !collide(1, 0)) {
+//         piece.x++;
+//     } else if (e.code === 'ArrowDown' && !collide(0, 1)) {
+//         piece.y++;
+//     }
+//     // 測試用
+//     else if ((e.code === 'ArrowUp' || e.code === 'KeyX') && !e.repeat) {
+//         rotatePiece(1); // 順轉
+//     } else if (e.code === 'KeyZ' && !e.repeat) {
+//         rotatePiece(-1); // 逆轉
+//     } else if (e.code === 'Space' && !e.repeat) {
+//         hardDrop(); // 按空白鍵快速下降
+//     } else if (e.code === 'KeyC' && !e.repeat) {
+//         holdPiece(); // 按 C 鍵暫存方塊
+//     }
+//     draw();
+// };
+// document.addEventListener('keydown', keydownEvent);
+
+// // 計時器
+// // 啟動(或重新設定)下落計時器
+// function startTimer() {
+//     // 如果已經有舊計時器再跑，就先清掉舊的，避免重複疊加
+//     if (timerId !== null) {
+//         clearInterval(timerId);
+//     }
+
+//     // 等級越高，間隔時間越短，方塊掉落速度越快
+//     const speed = Math.max(100, 500 - (level - 1) * 50); // 最快 100 毫秒掉一格
+//     timerId = setInterval(() => // 每隔一段時間就要跑一次的程式碼
+//     {
+//         if (isGameOver || isPaused) return;
+//         if (!collide(0, 1)) {
+//             piece.y++;
+//         } else {
+//             lockPiece();
+//             spawnPiece();
+//         }
+//         draw();
+//     }, speed);
+// }
+
+// // 網頁載入完成後，啟動下落計時器
+// startTimer();
+
+// 改寫計時器
+
+// 停止所有正在跑的計時器與動畫迴圈
+function stopGameLoop() {
+    if (timerId !== null) // 如果計時器非空就替換一個空的
+    {
+        clearInterval(timerId);
+        timerId = null;
+    }
+    if (rafId !== null) // 進階模式參數同上。
+    {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+    }
+}
+
+// 每顆新方塊出場時重設自由落體初始速度 (高空慢、越掉越快)
+function resetGravityDrop() {
+    velocity = 1.2 + (level - 1) * 0.4; //自由落體公式
+    dropAccumulator = 0;    //初始速度為 0
+}
+
+// 啟動遊戲主迴圈 (依照模式切換等速或重力加速模式)
+function startGameLoop() {
+    stopGameLoop(); // 主畫面(選單模式)
+
+    if (gameMode === 'classic') // 經典模式 : 等速下降
+    {
+        const speed = Math.max(100, 500 - (level - 1) * 50);
+        timerId = setInterval(() => {
+            if (!isStarted || isGameOver || isPaused) return;
+            if (!collide(0, 1)) {
+                piece.y++;
+            } else {
+                lockPiece();
+                spawnPiece();
+            }
+            draw();
+        }, speed);
+    } else {
+        // 進階模式
+        lastFrameTime = 0;
+
+        function gravityLoop(timestamp) {
+            if (!isStarted || isGameOver) return;
+
+            if (isPaused) {
+                lastFrameTime = 0;
+                rafId = requestAnimationFrame(gravityLoop);
+                
+                return;
+            }
+
+            if (lastFrameTime === 0) lastFrameTime = timestamp;
+            // 算出兩幀間隔秒數（上限 0.1 秒，避免切分頁回來瞬間暴衝）
+            const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.1);
+            lastFrameTime = timestamp;
+
+            // 重力加速度 g（格/秒²），會隨等級變強
+            const gravityAcc = 4.5 + (level - 1) * 1.2;
+            velocity += gravityAcc * dt;
+            dropAccumulator += velocity * dt;
+
+            // 滿 1 格才把 piece.y 加 1，原本所有整數碰撞邏輯完全不用動
+            while (dropAccumulator >= 1) {
+                dropAccumulator -= 1;
+                if (!collide(0, 1)) {
+                    piece.y++;
+                } else {
+                    lockPiece();
+                    spawnPiece();
+                    break;
+                }
+            }
+            draw();
+            rafId = requestAnimationFrame(gravityLoop);
+        }
+
+        rafId = requestAnimationFrame(gravityLoop);
+    }
+}

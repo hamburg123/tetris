@@ -22,16 +22,47 @@
 </head>
 
 <body class="text-white d-flex justify-content-center align-items-center min-vh-100">
-  <div class="container py-4 d-flex flex-column align-items-center gap-3">
-    <!-- 頂部標題 -->
-    <header class="text-center">
-      <h1 class="nes-title mb-2">TETRIS</h1>
-      <p>中文字測試</p>
+
+  <!-- ==================== 1. 開始畫面 ==================== -->
+  <div id="startScreen" class="container py-4 d-flex flex-column align-items-center text-center gap-4">
+    <header>
+      <h1 class="nes-title title-lg mb-3">TETRIS</h1>
+      <p class="nes-subtitle blink-text mb-0">PRESS MODE TO START</p>
     </header>
 
-    <!-- 三欄式遊戲主體：小螢幕自動直排，中等以上螢幕左右三欄並排 -->
+    <div class="nes-box menu-box p-4 d-flex flex-column gap-3">
+      <button id="classicModeBtn" class="btn nes-btn rounded-0 w-100">
+        <!-- 看看要不要 2P 對打 -->
+        ▶ 1P 經典模式 CLASSIC
+      </button>
+      <button id="gravityModeBtn" class="btn nes-btn nes-btn-gold rounded-0 w-100">
+        ⚡ 進階：自由落體 GRAVITY
+      </button>
+      <!-- 未來擴充預留入口 -->
+      <button class="btn nes-btn nes-btn-disabled rounded-0 w-100" disabled>
+        🌐 區域連線 (開發中)
+      </button>
+
+      <hr class="border-secondary my-1">
+
+      <!-- 用 Bootstrap 5.3.8 內建屬性直接喚醒設定 Modal -->
+      <button class="btn nes-btn nes-btn-blue rounded-0 w-100" data-bs-toggle="modal" data-bs-target="#settingsModal">
+        ⚙ 操作說明與按鍵設定
+      </button>
+    </div>
+
+    <p class="nes-subtitle mb-0">© 1989 / 2026 8-BIT EDITION</p>
+  </div>
+
+  <!-- ==================== 2. 遊戲主畫面（開局先隱藏 d-none） ==================== -->
+  <div id="gameScreen" class="container py-4 d-flex flex-column align-items-center gap-3 d-none">
+    <header class="text-center">
+      <h1 class="nes-title mb-2">TETRIS</h1>
+      <p class="nes-subtitle mb-0">MODE: <span id="modeLabel" class="text-warning">CLASSIC</span></p>
+    </header>
+
     <main class="d-flex flex-column flex-md-row align-items-center align-items-md-start justify-content-center gap-4">
-      <!-- 左欄：暫存區＋簡易操作提示 -->
+      <!-- 左欄：暫存區＋動態同步按鍵提示 -->
       <aside class="side-panel d-flex flex-column gap-3">
         <section class="nes-box p-3 text-center">
           <h2 class="box-title">HOLD</h2>
@@ -41,19 +72,31 @@
         <section class="nes-box controls-hint p-3">
           <h2 class="box-title text-center">KEYS</h2>
           <ul class="list-unstyled mb-0">
-            <li>← → MOVE</li>
-            <li>↑/X ROTATE</li>
-            <li>Z RE-ROTATE</li>
-            <li>SPACE DROP</li>
-            <li>C HOLD</li>
-            <li>P PAUSE</li>
+            <li><span class="key-hint" data-hint="left">←</span> / <span class="key-hint" data-hint="right">→</span> 移動
+            </li>
+            <li><span class="key-hint" data-hint="down">↓</span> 緩降</li>
+            <li><span class="key-hint" data-hint="rotateCW">↑</span> 順轉</li>
+            <li><span class="key-hint" data-hint="rotateCCW">Z</span> 逆轉</li>
+            <li><span class="key-hint" data-hint="hardDrop">SPACE</span> 速降</li>
+            <li><span class="key-hint" data-hint="hold">C</span> 暫存</li>
+            <li><span class="key-hint" data-hint="pause">P</span> 暫停</li>
           </ul>
         </section>
       </aside>
 
-      <!-- 中欄：主遊戲畫布 -->
-      <section class="board-container">
+      <!-- 中欄：主畫布＋畫面內 Game Over 遮罩 -->
+      <section class="board-container position-relative">
         <canvas id="tetris" width="250" height="500"></canvas>
+
+        <!-- 取代 alert() 的復古 Game Over 遮罩 -->
+        <div id="gameOverOverlay"
+          class="game-overlay d-none d-flex flex-column justify-content-center align-items-center gap-3 p-3 text-center">
+          <p class="gameover-title">GAME OVER</p>
+          <p class="stat-label">FINAL SCORE</p>
+          <div id="finalScore" class="stat-value text-warning mb-2">0</div>
+          <button id="overlayRestartBtn" class="btn nes-btn rounded-0 w-100">再玩一次</button>
+          <button id="overlayMenuBtn" class="btn nes-btn nes-btn-blue rounded-0 w-100">回主選單</button>
+        </div>
       </section>
 
       <!-- 右欄：下一顆預覽＋分數等級＋按鈕 -->
@@ -79,13 +122,68 @@
         </section>
 
         <button id="restartBtn" class="btn nes-btn rounded-0 w-100">RESTART</button>
+        <button id="menuBtn" class="btn nes-btn nes-btn-blue rounded-0 w-100">MENU</button>
       </aside>
     </main>
   </div>
 
-  <!-- Bootstrap 5.3.8 JS Bundle（第 12 步做彈出選單與設定視窗會用到） -->
+  <!-- ==================== 3. Bootstrap 5.3.8 操作說明與按鍵設定 Modal ==================== -->
+  <div class="modal fade" id="settingsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content nes-box rounded-0 text-white">
+        <div class="modal-header border-secondary">
+          <h2 class="modal-title box-title border-0 mb-0 pb-0">按鍵設定 & 說明</h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body d-flex flex-column gap-2">
+          <p class="setting-tip mb-2">點擊右側按鈕後，按下鍵盤任意鍵即可更換（按 ESC 取消）：</p>
+
+          <div class="d-flex justify-content-between align-items-center py-1">
+            <span class="setting-label">向左移動</span>
+            <button class="btn nes-btn nes-btn-sm rounded-0 key-bind-btn" data-action="left">←</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center py-1">
+            <span class="setting-label">向右移動</span>
+            <button class="btn nes-btn nes-btn-sm rounded-0 key-bind-btn" data-action="right">→</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center py-1">
+            <span class="setting-label">加速緩降</span>
+            <button class="btn nes-btn nes-btn-sm rounded-0 key-bind-btn" data-action="down">↓</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center py-1">
+            <span class="setting-label">順時針旋轉</span>
+            <button class="btn nes-btn nes-btn-sm rounded-0 key-bind-btn" data-action="rotateCW">↑</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center py-1">
+            <span class="setting-label">逆時針旋轉</span>
+            <button class="btn nes-btn nes-btn-sm rounded-0 key-bind-btn" data-action="rotateCCW">Z</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center py-1">
+            <span class="setting-label">瞬間速降</span>
+            <button class="btn nes-btn nes-btn-sm rounded-0 key-bind-btn" data-action="hardDrop">SPACE</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center py-1">
+            <span class="setting-label">暫存交換 (Hold)</span>
+            <button class="btn nes-btn nes-btn-sm rounded-0 key-bind-btn" data-action="hold">C</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center py-1">
+            <span class="setting-label">暫停 / 繼續</span>
+            <button class="btn nes-btn nes-btn-sm rounded-0 key-bind-btn" data-action="pause">P</button>
+          </div>
+        </div>
+
+        <div class="modal-footer border-secondary d-flex justify-content-between">
+          <button id="resetKeysBtn" type="button" class="btn nes-btn nes-btn-gold nes-btn-sm rounded-0">恢復預設</button>
+          <button type="button" class="btn nes-btn nes-btn-blue nes-btn-sm rounded-0"
+            data-bs-dismiss="modal">完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 確認你的 Bootstrap 5.3.8 JS Bundle 路徑在 game.js 上面 -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
-  <!-- 遊戲主程式 -->
   <script src="./js/game.js"></script>
 </body>
 
