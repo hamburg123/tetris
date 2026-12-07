@@ -142,10 +142,13 @@ function createPiece(idx) {
     };
 }
 
-// 改用(fisher-yates)洗牌法，從 0~6 的陣列裡隨機抽出一個編號，並回傳出去
+// 改用(fisher-yates)洗牌法加上 7-bag (七袋制)，從 0~6 的陣列裡隨機抽出一個編號，並回傳出去
 // 說明:
 // 以前純隨機有可能連續來 4 顆 S 方塊，或是 20 顆都不來長條 I。
-// 洗牌法的規則是把 0～6 裝進袋子洗牌，抽光再補一袋，保證每 7 顆一定 7 種形狀都會出現一次
+// 洗牌法的規則是把 0～6 裝進袋子洗牌，抽光再補一袋，保證每 7 顆內一定會出現 0～6 各一顆，避免連續出現同一種方塊的情況。
+// 7-bag (七袋制) 保證了甚麼?
+// 1. 絕對不會出現「連三顆一樣」：因為每袋只有 1 顆，跨袋最多就是「上一袋尾巴 ＋ 下一袋開頭」連 2 顆。
+// 2. 最長乾旱期不超過 12 顆：就算運氣最差（第 1 袋第 1 顆拿到長條 I，第 2 袋第 7 顆才又拿到 I），中間最多也只會隔 6 + 6 = 12 顆，不會像純隨機那樣幾十顆都等不到長條。
 function refillBag() {
     // 先把 0~6 的陣列洗牌
     bag = [0, 1, 2, 3, 4, 5, 6];
@@ -201,7 +204,7 @@ function spawnPiece() {
         stopGameLoop();
         draw();
         finalScoreElem.textContent = score;
-        gameOverOverlay.classList.remove('d-none');
+        gameOverOverlay.classList.remove('d-none'); // 顯示遊戲結束遮罩
     }
 }
 
@@ -280,8 +283,8 @@ function startGame(mode) {
     modeLabel.textContent = mode === 'gravity' ? 'GRAVITY' : 'CLASSIC';
     isStarted = true;
 
-    startScreen.classList.add('d-none');
-    gameScreen.classList.remove('d-none');
+    startScreen.classList.add('d-none'); // 隱藏開機選單
+    gameScreen.classList.remove('d-none'); // 顯示遊戲畫面
     restartGame();
 }
 
@@ -292,9 +295,9 @@ function backToMenu() {
     isPaused = false;
     isGameOver = false;
 
-    gameOverOverlay.classList.add('d-none');
-    gameScreen.classList.add('d-none');
-    startScreen.classList.remove('d-none');
+    gameOverOverlay.classList.add('d-none'); // 隱藏遊戲結束遮罩
+    gameScreen.classList.add('d-none'); // 隱藏遊戲畫面
+    startScreen.classList.remove('d-none'); // 顯示開機選單
 }
 
 // 按鈕事件
@@ -339,7 +342,7 @@ function restartGame() {
     // 補充: 這裡的 blur() 是 HTMLButtonElement 的方法，會讓按鈕失去焦點。
 }
 
-restartBtn.addEventListener('click', restartGame);
+restartBtn.addEventListener('click', restartGame); // 重新開始按鈕事件
 
 // 落地固定
 function lockPiece() {
@@ -784,37 +787,44 @@ function formatKeyCode(code) {
         ShiftLeft: 'L-SHIFT',
         ShiftRight: 'R-SHIFT'
     };
-    if (special[code]) return special[code];
-    if (code.startsWith('Key')) return code.slice(3);
-    if (code.startsWith('Digit')) return code.slice(5);
-    return code;
+    if (special[code]) return special[code]; // 如果是特殊按鍵，直接回傳對應的顯示文字
+    if (code.startsWith('Key')) return code.slice(3); // 如果是英文字母，去掉前面的 Key
+    if (code.startsWith('Digit')) return code.slice(5); // 如果是數字鍵，去掉前面的 Digit
+    return code;   // 其他按鍵就直接回傳原本的代碼
 }
 
 // 同步更新 Modal 按鈕與左側 KEYS 提示文字
 function updateKeyUI() {
-    keyBindBtns.forEach((btn) => {
-        const action = btn.dataset.action;
-        if (listeningAction === action) {
-            btn.textContent = '請按鍵...';
-            btn.classList.add('listening');
-        } else {
-            btn.textContent = formatKeyCode(keyMap[action]);
-            btn.classList.remove('listening');
+    keyBindBtns.forEach((btn) => // 迴圈裡每個按鈕都要更新 
+    {
+        const action = btn.dataset.action; // 取得這個按鈕綁定的動作名稱
+        if (listeningAction === action)  // 如果這個按鈕正在等待按鍵輸入
+        {
+            btn.textContent = '請按鍵...'; // 顯示提示文字
+            btn.classList.add('listening'); // 加上 CSS 樣式，讓按鈕閃爍
+        } 
+        else 
+        {
+            btn.textContent = formatKeyCode(keyMap[action]); // 顯示目前綁定的按鍵
+            btn.classList.remove('listening'); // 移除閃爍樣式
         }
     });
 
-    document.querySelectorAll('.key-hint').forEach((span) => {
-        const action = span.dataset.hint;
-        span.textContent = formatKeyCode(keyMap[action]);
+    document.querySelectorAll('.key-hint').forEach((span) => // 迴圈裡每個提示文字都要更新
+    {
+        const action = span.dataset.hint; // 取得這個提示文字綁定的動作名稱
+        span.textContent = formatKeyCode(keyMap[action]); // 顯示目前綁定的按鍵
     });
 }
 
 // 綁定 Modal 裡面每個按鍵設定按鈕
-keyBindBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-        listeningAction = btn.dataset.action;
-        updateKeyUI();
-        btn.blur();
+keyBindBtns.forEach((btn) => // 迴圈裡每個按鈕都要綁定事件
+{
+    btn.addEventListener('click', () => // 點擊按鈕後，開始等待按鍵輸入
+    {
+        listeningAction = btn.dataset.action; // 取得這個按鈕綁定的動作名稱
+        updateKeyUI(); // 更新按鈕文字與樣式，顯示「請按鍵...」
+        btn.blur(); // 讓按鈕失去焦點，避免按鍵時又觸發點擊事件
     });
 });
 
@@ -881,7 +891,7 @@ function keydownEvent(e) {
 }
 
 // 鍵盤偵測
-document.addEventListener('keydown',keydownEvent);
+document.addEventListener('keydown', keydownEvent);
 
 // 網頁載入後先刷新一次按鍵顯示文字
 updateKeyUI();
@@ -956,12 +966,12 @@ updateKeyUI();
 function stopGameLoop() {
     if (timerId !== null) // 如果計時器非空就替換一個空的
     {
-        clearInterval(timerId);
+        clearInterval(timerId);  // 清除計時器
         timerId = null;
     }
     if (rafId !== null) // 進階模式參數同上。
     {
-        cancelAnimationFrame(rafId);
+        cancelAnimationFrame(rafId); // 取消動畫迴圈
         rafId = null;
     }
 }
@@ -991,22 +1001,21 @@ function startGameLoop() {
         }, speed);
     } else {
         // 進階模式
-        lastFrameTime = 0;
+        lastFrameTime = 0; // 初始化上一幀時間
 
         function gravityLoop(timestamp) {
             if (!isStarted || isGameOver) return;
 
             if (isPaused) {
                 lastFrameTime = 0;
-                rafId = requestAnimationFrame(gravityLoop);
-                
+                rafId = requestAnimationFrame(gravityLoop); // 暫停時不更新畫面，但還是要繼續呼叫下一幀
                 return;
             }
 
-            if (lastFrameTime === 0) lastFrameTime = timestamp;
+            if (lastFrameTime === 0) lastFrameTime = timestamp; // 第一次呼叫時初始化 lastFrameTime
             // 算出兩幀間隔秒數（上限 0.1 秒，避免切分頁回來瞬間暴衝）
-            const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.1);
-            lastFrameTime = timestamp;
+            const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.1); // 單位秒
+            lastFrameTime = timestamp; // 更新上一幀時間
 
             // 重力加速度 g（格/秒²），會隨等級變強
             const gravityAcc = 4.5 + (level - 1) * 1.2;
@@ -1021,13 +1030,13 @@ function startGameLoop() {
                 } else {
                     lockPiece();
                     spawnPiece();
-                    break;
+                    break; // 這裡要 break，避免在同一幀裡連續掉落多格
                 }
             }
             draw();
-            rafId = requestAnimationFrame(gravityLoop);
+            rafId = requestAnimationFrame(gravityLoop); // 下一幀動畫
         }
 
-        rafId = requestAnimationFrame(gravityLoop);
+        rafId = requestAnimationFrame(gravityLoop); // 啟動動畫迴圈
     }
 }

@@ -24,15 +24,18 @@
 <body class="text-white d-flex justify-content-center align-items-center min-vh-100">
 
   <!-- ==================== 1. 開始畫面 ==================== -->
-  <div id="startScreen" class="container py-4 d-flex flex-column align-items-center text-center gap-4">
+  <div id="startScreen" class="container py-4 d-flex flex-column align-items-center text-center gap-4"> 
     <header>
+      <!-- 大標題 -->
       <h1 class="nes-title title-lg mb-3">TETRIS</h1>
+      <!-- blink-text: 會閃爍的副標題 -->
       <p class="nes-subtitle blink-text mb-0">PRESS MODE TO START</p>
     </header>
 
     <div class="nes-box menu-box p-4 d-flex flex-column gap-3">
+      <!-- 選單按鈕 -->
       <button id="classicModeBtn" class="btn nes-btn rounded-0 w-100">
-        <!-- 看看要不要 2P 對打 -->
+        <!-- 看看要不要 2P 對打? -->
         ▶ 1P 經典模式 CLASSIC
       </button>
       <button id="gravityModeBtn" class="btn nes-btn nes-btn-gold rounded-0 w-100">
@@ -46,7 +49,7 @@
       <hr class="border-secondary my-1">
 
       <!-- 用 Bootstrap 5.3.8 內建屬性直接喚醒設定 Modal -->
-      <button class="btn nes-btn nes-btn-blue rounded-0 w-100" data-bs-toggle="modal" data-bs-target="#settingsModal">
+      <button class="btn nes-btn nes-btn-blue rounded-0 w-100" data-bs-toggle="modal" data-bs-target="#settingsModal"> 
         ⚙ 操作說明與按鍵設定
       </button>
     </div>
@@ -182,7 +185,7 @@
     </div>
   </div>
 
-  <!-- 確認你的 Bootstrap 5.3.8 JS Bundle 路徑在 game.js 上面 -->
+  <!-- 確認 Bootstrap 5.3.8 JS Bundle 路徑在 game.js 上面 -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
   <script src="./js/game.js"></script>
 </body>

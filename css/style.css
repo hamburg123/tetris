@@ -19,14 +19,14 @@ body {
     src: url('../fonts/Cubic_11.woff2') format('woff2');
 }
 
-/* 紅白機主標題 */
+/* 主標題 */
 .nes-title {
     font-size: 2rem;
     color: #fbd000;
     text-shadow: 4px 4px 0 #e52521;
     letter-spacing: 4px;
 }
-
+/* 副標題 */
 .nes-subtitle {
     font-size: 12px;
     color: #aaa;
@@ -38,13 +38,14 @@ body {
     width: 155px;
 }
 
-/* 紅白機經典直角白框 */
+/* 直角白框 */
 .nes-box {
     background-color: #000;
     border: 4px solid #fff;
     box-shadow: 4px 4px 0 #444;
 }
 
+/* 標題 */
 .box-title {
     font-size: 0.75rem;
     color: #fbd000;
@@ -61,6 +62,7 @@ body {
     line-height: 0;
 }
 
+/* 畫布 */
 canvas {
     display: block;
     background-color: #000;
@@ -73,6 +75,7 @@ canvas {
     color: #aaa;
 }
 
+/* 分數與等級數值 */
 .stat-value {
     font-size: 1rem;
     color: #fff;
@@ -96,6 +99,12 @@ canvas {
     transition: transform 0.05s;
 }
 
+/* 按鈕懸停效果:
+    1. 顏色變亮
+    2. 按鈕往上浮動
+    3. 陰影消失
+    .nes-btn:focus-visible 會在使用鍵盤 Tab 鍵切換按鈕時，顯示懸停效果，提升無障礙使用性
+    .nes-btn:hover 會在使用滑鼠懸停按鈕時，顯示懸停效果 */
 .nes-btn:hover,
 .nes-btn:focus-visible {
     color: #fff;
@@ -103,33 +112,43 @@ canvas {
     border-color: #fff;
 }
 
+/* 按鈕點擊效果:
+    1. 顏色變暗
+    2. 按鈕往下凹陷
+    3. 陰影變小
+    .nes-btn:active 會在使用滑鼠點擊按鈕時，顯示點擊效果 */
 .nes-btn:active {
     color: #fff !important;
-    background-color: #c81e1a !important;
+    background-color: green !important;
     border-color: #fff !important;
     transform: translate(3px, 3px);
     box-shadow: 1px 1px 0 #555;
 }
 
 /* ==================== 第 12 步：開機選單、遮罩與設定視窗 ==================== */
+
+/* 大標題 */
 .title-lg {
     font-size: 3rem;
     text-shadow: 6px 6px 0 #e52521;
 }
 
+/* 選單框 */
 .menu-box {
     width: 100%;
     max-width: 340px;
 }
 
 /* 經典紅白機閃爍文字動畫 */
-@keyframes nesBlink {
-    0%, 49% { opacity: 1; }
-    50%, 100% { opacity: 0.25; }
+@keyframes nesBlink /* .blink-text 1.1 秒閃爍一次，50% 時透明度降低到 0.25，其他時間維持不透明 */
+{
+    0%, 49% { opacity: 1; } /* 0%~49% 時維持不透明 */
+    50%, 100% { opacity: 0.25; } /* 50%~100% 時降低透明度到 0.25 */
 }
 
+/* 閃爍文字 */
 .blink-text {
-    animation: nesBlink 1.1s infinite;
+    animation: nesBlink 1.1s infinite;  /* 1.1 秒閃爍一次，無限循環 */
     color: #fbd000;
 }
 
@@ -138,18 +157,24 @@ canvas {
     background-color: #d49b00;
     color: #000;
 }
+
+/* 金色按鈕懸停效果 */
 .nes-btn-gold:hover, .nes-btn-gold:focus-visible {
     background-color: #fbd000;
     color: #000;
 }
 
+/* 藍色按鈕 */
 .nes-btn-blue {
     background-color: #1e64f0;
 }
+
+/* 藍色按鈕懸停效果 */
 .nes-btn-blue:hover, .nes-btn-blue:focus-visible {
     background-color: #3b82f6;
 }
 
+/* 禁用按鈕 */
 .nes-btn-disabled {
     background-color: #444 !important;
     color: #999 !important;
@@ -158,6 +183,7 @@ canvas {
     cursor: not-allowed;
 }
 
+/* 小按鈕 */
 .nes-btn-sm {
     font-size: 12px;
     padding: 6px 12px;
@@ -178,6 +204,7 @@ canvas {
     z-index: 10;
 }
 
+/* Game Over 標題 */
 .gameover-title {
     font-size: 20px;
     color: #e52521;
@@ -191,6 +218,7 @@ canvas {
     line-height: 1.8;
 }
 
+/* 設定標籤 */
 .setting-label {
     font-size: 12px;
 }
