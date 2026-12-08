@@ -23,8 +23,13 @@
 
 <body class="text-white d-flex justify-content-center align-items-center min-vh-100">
 
+  <!-- 常駐右上角的音效開關（獨立於開機畫面與遊戲畫面之外） -->
+  <button id="sfxBtn" class="btn nes-btn nes-btn-gold nes-btn-sm rounded-0 position-fixed top-0 end-0 m-3 z-3">
+    SFX: ON
+  </button>
+
   <!-- ==================== 1. 開始畫面 ==================== -->
-  <div id="startScreen" class="container py-4 d-flex flex-column align-items-center text-center gap-4"> 
+  <div id="startScreen" class="container py-4 d-flex flex-column align-items-center text-center gap-4">
     <header>
       <!-- 大標題 -->
       <h1 class="nes-title title-lg mb-3">TETRIS</h1>
@@ -35,11 +40,11 @@
     <div class="nes-box menu-box p-4 d-flex flex-column gap-3">
       <!-- 選單按鈕 -->
       <button id="classicModeBtn" class="btn nes-btn rounded-0 w-100">
-        <!-- 看看要不要 2P 對打? -->
+        <!-- 看看要不要 2P 對打 ? -->
         ▶ 1P 經典模式 CLASSIC
       </button>
       <button id="gravityModeBtn" class="btn nes-btn nes-btn-gold rounded-0 w-100">
-        ⚡ 進階：自由落體 GRAVITY
+        <span class="icon-dark">⚡</span> 進階：自由落體 GRAVITY
       </button>
       <!-- 未來擴充預留入口 -->
       <button class="btn nes-btn nes-btn-disabled rounded-0 w-100" disabled>
@@ -49,7 +54,7 @@
       <hr class="border-secondary my-1">
 
       <!-- 用 Bootstrap 5.3.8 內建屬性直接喚醒設定 Modal -->
-      <button class="btn nes-btn nes-btn-blue rounded-0 w-100" data-bs-toggle="modal" data-bs-target="#settingsModal"> 
+      <button class="btn nes-btn nes-btn-blue rounded-0 w-100" data-bs-toggle="modal" data-bs-target="#settingsModal">
         ⚙ 操作說明與按鍵設定
       </button>
     </div>
@@ -78,7 +83,8 @@
             <li><span class="key-hint" data-hint="left">←</span> / <span class="key-hint" data-hint="right">→</span> 移動
             </li>
             <li><span class="key-hint" data-hint="down">↓</span> 緩降</li>
-            <li><span class="key-hint" data-hint="rotateCW">↑</span> 順轉</li>
+            <!-- <li><span class="key-hint" data-hint="rotateCW">↑</span> 順轉</li> -->
+            <li><span class="key-hint" data-hint="rotateCW">↑</span> / X 順轉</li>
             <li><span class="key-hint" data-hint="rotateCCW">Z</span> 逆轉</li>
             <li><span class="key-hint" data-hint="hardDrop">SPACE</span> 速降</li>
             <li><span class="key-hint" data-hint="hold">C</span> 暫存</li>
@@ -110,6 +116,12 @@
         </section>
 
         <section class="nes-box p-3 text-center d-flex flex-column gap-3">
+          <!-- 最高分數紀錄 -->
+          <div class="d-flex flex-column gap-1">
+            <span class="stat-label text-warning">BEST</span>
+            <span id="bestScore" class="stat-value text-warning">0</span>
+          </div>
+          <!-- 分數紀錄 -->
           <div class="d-flex flex-column gap-1">
             <span class="stat-label">SCORE</span>
             <span id="score" class="stat-value">0</span>
@@ -155,7 +167,7 @@
             <button class="btn nes-btn nes-btn-sm rounded-0 key-bind-btn" data-action="down">↓</button>
           </div>
           <div class="d-flex justify-content-between align-items-center py-1">
-            <span class="setting-label">順時針旋轉</span>
+            <span class="setting-label">順時針旋轉 (另支援 X)</span>
             <button class="btn nes-btn nes-btn-sm rounded-0 key-bind-btn" data-action="rotateCW">↑</button>
           </div>
           <div class="d-flex justify-content-between align-items-center py-1">
@@ -186,7 +198,9 @@
   </div>
 
   <!-- 確認 Bootstrap 5.3.8 JS Bundle 路徑在 game.js 上面 -->
+  <!-- Bootstrap 的 JavaScript 互動套件 -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="./js/sound.js"></script>
   <script src="./js/game.js"></script>
 </body>
 

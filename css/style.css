@@ -88,6 +88,12 @@ canvas {
     color: #ddd;
 }
 
+
+/* 閃電icon */
+.icon-dark {
+    filter: brightness(0);
+}
+
 /* 紅白機按鈕（覆寫 Bootstrap .btn 預設樣式） */
 .nes-btn {
     font-size: 0.75rem;

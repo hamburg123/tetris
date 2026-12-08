@@ -6,6 +6,9 @@ const gravityModeBtn = document.getElementById('gravityModeBtn');
 const modeLabel = document.getElementById('modeLabel');
 const menuBtn = document.getElementById('menuBtn');
 
+// 開始選單的「操作說明與按鍵設定」按鈕
+const openSettingsBtn = document.querySelector('[data-bs-target="#settingsModal"]');
+
 // Game Over 遮罩元素
 const gameOverOverlay = document.getElementById('gameOverOverlay');
 const finalScoreElem = document.getElementById('finalScore');
@@ -16,6 +19,10 @@ const overlayMenuBtn = document.getElementById('overlayMenuBtn');
 const settingsModalElem = document.getElementById('settingsModal');
 const keyBindBtns = document.querySelectorAll('.key-bind-btn');
 const resetKeysBtn = document.getElementById('resetKeysBtn');
+// 讀取歷史最高分
+const bestScoreElem = document.getElementById('bestScore');
+// 音效切換按鈕
+const sfxBtn = document.getElementById('sfxBtn');
 
 // 遊戲啟動與模式狀態
 let isStarted = false;      // 是否已從開機選單進入遊戲
@@ -38,7 +45,10 @@ const DEFAULT_KEYS = {
     hold: 'KeyC',
     pause: 'KeyP'
 };
-let keyMap = { ...DEFAULT_KEYS };
+
+// 改成會讀取存檔的版本
+// let keyMap = { ...DEFAULT_KEYS };
+let keyMap = loadKeyMap();
 let listeningAction = null; // 正在等待重設的動作名稱
 
 
@@ -65,6 +75,9 @@ const restartBtn = document.getElementById('restartBtn');
 // 分數紀錄
 const scoreElem = document.getElementById('score');
 let score = 0;
+
+// 存歷史最高分紀錄
+let highScores = loadHighScores();
 
 // 消除行數紀錄
 const linesElem = document.getElementById('lines');
@@ -205,6 +218,7 @@ function spawnPiece() {
         draw();
         finalScoreElem.textContent = score;
         gameOverOverlay.classList.remove('d-none'); // 顯示遊戲結束遮罩
+        Sound.gameOver();
     }
 }
 
@@ -274,6 +288,7 @@ function holdPiece() {
     }
 
     canHold = false; // 鎖住暫存權限，等這顆方塊落地後才解鎖
+    Sound.hold();
     drawHold();
 }
 
@@ -286,6 +301,7 @@ function startGame(mode) {
     startScreen.classList.add('d-none'); // 隱藏開機選單
     gameScreen.classList.remove('d-none'); // 顯示遊戲畫面
     restartGame();
+    updateBestScore(); // 切換模式時顯示該模式的最高分
 }
 
 // 返回選單
@@ -301,11 +317,15 @@ function backToMenu() {
 }
 
 // 按鈕事件
-classicModeBtn.addEventListener('click', () => { classicModeBtn.blur(); startGame('classic'); });
-gravityModeBtn.addEventListener('click', () => { gravityModeBtn.blur(); startGame('gravity'); });
-menuBtn.addEventListener('click', () => { menuBtn.blur(); backToMenu(); });
-overlayRestartBtn.addEventListener('click', () => { overlayRestartBtn.blur(); restartGame(); });
-overlayMenuBtn.addEventListener('click', () => { overlayMenuBtn.blur(); backToMenu(); });
+classicModeBtn.addEventListener('click', () => { Sound.click(); classicModeBtn.blur(); startGame('classic'); });
+gravityModeBtn.addEventListener('click', () => { Sound.click(); gravityModeBtn.blur(); startGame('gravity'); });
+menuBtn.addEventListener('click', () => { Sound.click(); menuBtn.blur(); backToMenu(); });
+overlayRestartBtn.addEventListener('click', () => { Sound.click(); overlayRestartBtn.blur(); restartGame(); });
+overlayMenuBtn.addEventListener('click', () => { Sound.click(); overlayMenuBtn.blur(); backToMenu(); });
+
+// restartBtn.addEventListener('click', restartGame); // 重新開始按鈕事件
+if (openSettingsBtn) {openSettingsBtn.addEventListener('click', () => Sound.click());}
+restartBtn.addEventListener('click', () => {Sound.click();restartGame();});
 
 
 // 重新開始按鈕設定
@@ -342,7 +362,6 @@ function restartGame() {
     // 補充: 這裡的 blur() 是 HTMLButtonElement 的方法，會讓按鈕失去焦點。
 }
 
-restartBtn.addEventListener('click', restartGame); // 重新開始按鈕事件
 
 // 落地固定
 function lockPiece() {
@@ -415,19 +434,24 @@ function clearLines() {
         const linePoints = [0, 100, 300, 500, 800];
         score += linePoints[cleared] * level; // 分數乘上等級
         lines += cleared; // 累計消了幾行
-
         // 每消 10 行就升級
         const newLevel = Math.floor(lines / 10) + 1;
         if (newLevel > level) {
             level = newLevel;
+            Sound.levelUp();
             // startTimer(); // 升級後重新啟動計時器，讓方塊掉落速度變快
             startGameLoop(); // 更換主畫面
+        } else {
+            Sound.clear(cleared);
+
         }
 
         // 更新畫面上的分數、消行數與等級
         scoreElem.textContent = score;
         linesElem.textContent = lines;
         levelElem.textContent = level;
+
+        updateBestScore(); // 更新最高分數紀錄
     }
 }
 
@@ -585,7 +609,7 @@ function draw() {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = 'white';
-        ctx.font = '20px Arial';
+        ctx.font = '18px "Press Start 2P", monospace';
         ctx.textAlign = 'center';
         ctx.fillText('PAUSED', canvas.width / 2, canvas.height / 2);
     }
@@ -647,6 +671,7 @@ function hardDrop() {
     while (!collide(0, 1)) {
         piece.y++;
     }
+    Sound.drop();
     lockPiece();
     spawnPiece();
 }
@@ -764,6 +789,7 @@ function rotatePiece(dir) {
             piece.shape = newShape;
             piece.x += dx;
             piece.y += dy;
+            Sound.rotate();
             return;
         }
     }
@@ -775,6 +801,49 @@ function rotatePiece(dir) {
     // 剛好能把 T 方塊塞進下方的凹槽裡，T 轉就成立了。
 
 }
+
+// 讀取 localStorage 裡面「各模式獨立」的歷史最高分
+function loadHighScores() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('nes_tetris_highscores'));
+        return saved ? { classic: saved.classic || 0, gravity: saved.gravity || 0 } : { classic: 0, gravity: 0 };
+    } catch {
+        return { classic: 0, gravity: 0 };
+    }
+}
+
+// 最高分數更新
+function updateBestScore() {
+    if (score > highScores[gameMode]) {
+        highScores[gameMode] = score;
+        localStorage.setItem('nes_tetris_highscores', JSON.stringify(highScores));
+    }
+    bestScoreElem.textContent = highScores[gameMode];
+}
+
+// 讀取 localStorage 裡面的自訂按鍵 (沒存過就套用預設)
+function loadKeyMap() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('nes_tetris_keys'));
+        return saved ? { ...DEFAULT_KEYS, ...saved } : { ...DEFAULT_KEYS };
+    } catch {
+        return { ...DEFAULT_KEYS };
+    }
+}
+
+// 更新音效按鈕文字並綁定點擊事件
+function updateSfxBtn() {
+    sfxBtn.textContent = Sound.isMuted() ? 'SFX: OFF' : 'SFX: ON';
+}
+
+// 按鈕事件
+sfxBtn.addEventListener('click', () => {
+    Sound.toggleMute();
+    updateSfxBtn();
+    sfxBtn.blur(); // 避免之後按下空白鍵不小心切換到靜音
+});
+
+updateSfxBtn();
 
 // 把鍵盤代碼轉成好讀的顯示文字 (例如 ArrowLeft(←)、KeyC(C))
 function formatKeyCode(code) {
@@ -802,9 +871,8 @@ function updateKeyUI() {
         {
             btn.textContent = '請按鍵...'; // 顯示提示文字
             btn.classList.add('listening'); // 加上 CSS 樣式，讓按鈕閃爍
-        } 
-        else 
-        {
+        }
+        else {
             btn.textContent = formatKeyCode(keyMap[action]); // 顯示目前綁定的按鍵
             btn.classList.remove('listening'); // 移除閃爍樣式
         }
@@ -831,6 +899,7 @@ keyBindBtns.forEach((btn) => // 迴圈裡每個按鈕都要綁定事件
 // 恢復預設按鍵
 resetKeysBtn.addEventListener('click', () => {
     keyMap = { ...DEFAULT_KEYS };
+    localStorage.setItem('nes_tetris_keys', JSON.stringify(keyMap));
     listeningAction = null;
     updateKeyUI();
     resetKeysBtn.blur();
@@ -849,6 +918,7 @@ function keydownEvent(e) {
         e.preventDefault();
         if (e.code !== 'Escape') {
             keyMap[listeningAction] = e.code;
+            localStorage.setItem('nes_tetris_keys', JSON.stringify(keyMap));
         }
         listeningAction = null;
         updateKeyUI();
@@ -866,6 +936,7 @@ function keydownEvent(e) {
     // 暫停切換
     if (e.code === keyMap.pause && !e.repeat) {
         isPaused = !isPaused;
+        Sound.pause(isPaused); // 暫停播高→低、繼續播低→高
         draw();
         return;
     }
@@ -877,7 +948,12 @@ function keydownEvent(e) {
         piece.x++;
     } else if (e.code === keyMap.down && !collide(0, 1)) {
         piece.y++;
-    } else if (e.code === keyMap.rotateCW && !e.repeat) {
+    } 
+    // else if (e.code === keyMap.rotateCW || e.code === 'KeyX' && !e.repeat) {
+    //     rotatePiece(1);
+    // }
+    // 防呆版按鍵:「只有當 X 沒被設定去其他動作時，才當作順轉備用鍵」 
+    else if ((e.code === keyMap.rotateCW || (e.code === 'KeyX' && !Object.values(keyMap).includes('KeyX'))) && !e.repeat) {
         rotatePiece(1);
     } else if (e.code === keyMap.rotateCCW && !e.repeat) {
         rotatePiece(-1);
