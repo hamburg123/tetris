@@ -11,6 +11,11 @@
 const Sound = (() => {
     let audioCtx = null;
     let isMuted = localStorage.getItem('nes_tetris_muted') === 'true';
+    // localStorage.getItem('nes_tetris_muted') === 'true'
+        // localStorage 裡所有資料都只能存成字串。
+        // 就算你執行 localStorage.setItem(..., true)，下次讀出來拿到的其實是字串 'true'（而不是
+        // 布林值 true），所以要補上 === 'true' 轉回真正的布林值，才不會在後續 if (isMuted) 判斷
+        // 時出錯（因為非空字串 'false' 在 JS 裡也會被當成真值）。
 
     // 瀏覽器規定必須在使用者互動後才能啟動音效引擎
     function getCtx() {
